@@ -1,9 +1,6 @@
 import 'package:flutter/widgets.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 enum AppLocale { en, fr, zh, ar }
-
-const _prefsKey = 'ekd-connect.locale';
 
 extension AppLocaleX on AppLocale {
   String get code => name;
@@ -60,7 +57,7 @@ class L10n {
     'settings.title': 'Settings',
     'settings.language': 'Language',
     'settings.languageHint':
-        'Saved on this device. Arabic uses a right-to-left layout.',
+        'Applies for this session. Arabic uses a right-to-left layout. Persistent prefs land with shared_preferences when pub.dev is reachable.',
     'home.newMeeting': 'New meeting',
     'home.creating': 'Creating…',
     'home.join': 'Join',
@@ -97,7 +94,7 @@ class L10n {
     'settings.title': 'Réglages',
     'settings.language': 'Langue',
     'settings.languageHint':
-        'Enregistré sur cet appareil. L’arabe utilise une mise en page RTL.',
+        'S’applique à cette session. L’arabe utilise une mise en page RTL.',
     'home.newMeeting': 'Nouvelle réunion',
     'home.creating': 'Création…',
     'home.join': 'Rejoindre',
@@ -132,7 +129,7 @@ class L10n {
     'join.needMeeting': '请输入会议链接或 ID。',
     'settings.title': '设置',
     'settings.language': '语言',
-    'settings.languageHint': '保存在本设备。阿拉伯语使用从右到左布局。',
+    'settings.languageHint': '适用于当前会话。阿拉伯语使用从右到左布局。',
     'home.newMeeting': '新会议',
     'home.creating': '创建中…',
     'home.join': '加入',
@@ -167,7 +164,7 @@ class L10n {
     'settings.title': 'الإعدادات',
     'settings.language': 'اللغة',
     'settings.languageHint':
-        'يُحفظ على هذا الجهاز. العربية تستخدم تخطيطًا من اليمين إلى اليسار.',
+        'يُطبَّق لهذه الجلسة. العربية تستخدم تخطيطًا من اليمين إلى اليسار.',
     'home.newMeeting': 'اجتماع جديد',
     'home.creating': 'جارٍ الإنشاء…',
     'home.join': 'انضمام',
@@ -199,16 +196,13 @@ class LocaleController extends ChangeNotifier {
   L10n get l10n => L10n(_locale);
 
   Future<void> load() async {
-    final prefs = await SharedPreferences.getInstance();
-    _locale = localeFromCode(prefs.getString(_prefsKey));
+    // Session-only for now (pub.dev unreachable for shared_preferences in this environment).
     notifyListeners();
   }
 
   Future<void> setLocale(AppLocale next) async {
     _locale = next;
     notifyListeners();
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, next.code);
   }
 }
 
