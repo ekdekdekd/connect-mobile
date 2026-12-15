@@ -31,6 +31,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
+    // Meetings list requires an authenticated session; never call the
+    // unscoped public dump path (server now rejects unauthenticated lists).
+    if (accessToken == null || accessToken!.isEmpty) {
+      if (mounted) setState(() => meetings = []);
+      return;
+    }
     try {
       final items = await api.listMeetings();
       if (mounted) setState(() => meetings = items);
