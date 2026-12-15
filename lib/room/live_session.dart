@@ -27,7 +27,7 @@ class LiveSession extends ChangeNotifier {
   bool live = false;
   bool mediaPending = false;
   String status = 'Connecting…';
-  final List<ChatMessage> chatMessages = [];
+  final List<MeetingChatMessage> chatMessages = [];
   final Map<String, bool> remoteMuted = {};
   final Map<String, bool> remoteCamOff = {};
   final Map<String, bool> hands = {};
@@ -111,7 +111,7 @@ class LiveSession extends ChangeNotifier {
       ..on<DataReceivedEvent>((e) {
         final wire = RoomWire.decode(e.data);
         if (wire is ChatWire) {
-          chatMessages.add(ChatMessage(
+          chatMessages.add(MeetingChatMessage(
             id: wire.id,
             name: wire.name,
             text: wire.text,
@@ -166,7 +166,7 @@ class LiveSession extends ChangeNotifier {
   Future<void> sendChat(String text) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    final msg = ChatMessage(
+    final msg = MeetingChatMessage(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       name: displayName,
       text: trimmed,

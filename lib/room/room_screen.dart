@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:livekit_client/livekit_client.dart';
 
 import '../api_client.dart';
-import '../brand.dart';
+import '../theme.dart';
 import 'live_session.dart';
 
 class RoomScreen extends StatefulWidget {
@@ -323,11 +323,12 @@ class _RoomScreenState extends State<RoomScreen> {
     session?.sendChat(text);
   }
 
-  VideoTrack? _firstVideo(List<VideoTrackPublication>? pubs) {
+  VideoTrack? _firstVideo(Iterable<dynamic>? pubs) {
     if (pubs == null) return null;
     for (final pub in pubs) {
       final track = pub.track;
-      if (track != null && !pub.muted) return track;
+      final muted = pub.muted == true;
+      if (track is VideoTrack && !muted) return track;
     }
     return null;
   }

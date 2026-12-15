@@ -7,7 +7,7 @@ sealed class RoomWire {
   Map<String, dynamic> toJson();
   Uint8List encode() => Uint8List.fromList(utf8.encode(jsonEncode(toJson())));
 
-  static RoomWire? decode(Uint8List data) {
+  static RoomWire? decode(List<int> data) {
     try {
       final parsed = jsonDecode(utf8.decode(data));
       if (parsed is! Map<String, dynamic>) return null;
@@ -96,8 +96,9 @@ class ReactWire extends RoomWire {
       };
 }
 
-class ChatMessage {
-  ChatMessage({
+/// Local chat row (named to avoid clash with livekit_client ChatMessage).
+class MeetingChatMessage {
+  MeetingChatMessage({
     required this.id,
     required this.name,
     required this.text,
