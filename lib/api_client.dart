@@ -1,4 +1,4 @@
-/// Typed API client (MTG-370). Keep aligned with ekd-connect-web/clients/dart.
+/// Typed API client (MTG-370). Keep aligned with connect-web/clients/dart.
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
