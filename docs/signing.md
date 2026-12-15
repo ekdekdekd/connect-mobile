@@ -10,7 +10,10 @@ The 0.1.1 sideload APK was **v2-signed only** (AGP 9 / Flutter release defaults 
 
 when `META-INF/*.RSA` (v1) is missing — even if the APK Signing Block (v2) is present.
 
-**Fix:** CI strips prior META-INF sigs, zipaligns, then **re-signs with `apksigner` (`--v1-signing-enabled true --v2-signing-enabled true`)** using `env:` password providers (hex passwords when CI generates a keystore — base64 `pass:` broke v1). Publish is gated on `apksigner verify` reporting v1+v2 true.
+**Fix:**
+1. `android/app/build.gradle.kts` sets `packaging.jniLibs.useLegacyPackaging = true` so native libs are compressed (page-aligned uncompressed `.so` makes `apksigner` skip JAR v1).
+2. CI strips prior META-INF sigs, zipaligns, then **re-signs with `apksigner` (`--v1-signing-enabled true --v2-signing-enabled true --min-sdk-version 21`)** using `env:` password providers (hex passwords when CI generates a keystore).
+3. Publish is gated on `apksigner verify --min-sdk-version 21` reporting v1+v2 true plus `jarsigner -verify`.
 
 ## In-app updates (current)
 
@@ -34,7 +37,7 @@ When Play publishing starts: use Play’s in-app update API for store builds; ke
 | `ANDROID_KEY_PASSWORD` | With keystore | Key password |
 | `ANDROID_GOOGLE_PLAY_JSON` | Optional | Play Console upload service account |
 
-Workflow: `.github/workflows/android-release.yml` on tags like `v0.1.5`. After `flutter build apk`, CI **apksigner resign** with `--v1-signing-enabled true --v2-signing-enabled true` (AGP alone can leave META-INF while `apksigner verify` still reports v1=false).
+Workflow: `.github/workflows/android-release.yml` on tags like `v0.1.6`. After `flutter build apk`, CI **apksigner resign** with v1+v2 (AGP alone can leave META-INF while `apksigner verify` still reports v1=false unless legacy JNI packaging is on).
 
 If secrets are missing, CI **generates a one-off upload keystore**, signs with v1+v2, and still publishes. That APK installs, but the next CI-generated key will **not** update over it without uninstall — set the secrets above for a stable sideload/Play identity.
 

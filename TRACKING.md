@@ -20,7 +20,7 @@ See parent `../TRACKING.md`.
 | --- | --- | --- | --- | --- |
 | done | done | done | done (needs LIVEKIT_*) | done |
 
-Release: **0.1.6+8** — EKD icons + CI apksigner resign with hex passwords / `env:` pass (fixes v1=false after resign). Tag `v0.1.6`.
+Release: **0.1.6+8** — EKD icons; `jniLibs.useLegacyPackaging` + strip/zipalign/apksigner resign with `--min-sdk-version 21` so v1+v2 verify. Tag `v0.1.6`.
 
 ## Next
 - Screen share + reactions parity with web (`flutter pub get` required; Flutter SDK must be on PATH)

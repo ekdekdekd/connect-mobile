@@ -110,6 +110,7 @@ jobs:
             --ks-pass "env:ANDROID_KEYSTORE_PASSWORD" \
             --ks-key-alias "${ANDROID_KEY_ALIAS}" \
             --key-pass "env:ANDROID_KEY_PASSWORD" \
+            --min-sdk-version 21 \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled false \
@@ -128,9 +129,13 @@ jobs:
           grep -E 'META-INF/.+\.SF$' /tmp/apk-zip.txt
           grep -E 'META-INF/MANIFEST\.MF$' /tmp/apk-zip.txt
 
-          "$APSIGNER" verify --verbose "$OUT" | tee /tmp/apk-verify.txt
+          # Verify against minSdk 21 so v1 is in scope (device installers that
+          # only look for META-INF signature files need a real JAR signature).
+          "$APSIGNER" verify --verbose --min-sdk-version 21 "$OUT" | tee /tmp/apk-verify.txt
           grep -q "Verified using v1 scheme (JAR signing): true" /tmp/apk-verify.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-verify.txt
+          jarsigner -verify -certs "$OUT" | tee /tmp/jarsigner.txt
+          grep -qi "jar verified" /tmp/jarsigner.txt
           echo "APK signing OK (v1 + v2)"
 
       - uses: actions/upload-artifact@v4

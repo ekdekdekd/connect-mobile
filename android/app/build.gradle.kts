@@ -90,6 +90,15 @@ android {
                 }
         }
     }
+
+    // Uncompressed / page-aligned .so (AGP default for minSdk>=23) makes apksigner
+    // skip JAR v1 even with --v1-signing-enabled. Legacy packaging restores v1 so
+    // sideload installers that require META-INF signature files can install.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
 }
 
 kotlin {
