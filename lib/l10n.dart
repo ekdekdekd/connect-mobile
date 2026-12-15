@@ -60,8 +60,18 @@ class L10n {
         'Applies for this session. Arabic uses a right-to-left layout. Persistent prefs land with shared_preferences when pub.dev is reachable.',
     'home.newMeeting': 'New meeting',
     'home.creating': 'Creating…',
+    'home.newMeetingDialogTitle': 'Start a meeting',
+    'home.newMeetingDialogLead':
+        'Choose a new meeting ID or start with your Personal Meeting ID.',
+    'home.startMeeting': 'Start',
+    'home.cancel': 'Cancel',
     'home.join': 'Join',
     'home.schedule': 'Schedule',
+    'schedule.meetingId': 'Meeting ID',
+    'schedule.generateAuto': 'Generate Automatically',
+    'schedule.personalMeetingId': 'Personal Meeting ID',
+    'schedule.pmiHint': 'Uses your persistent Personal Meeting Room and invite link.',
+    'schedule.pmiNeedSignIn': 'Sign in to use your Personal Meeting ID.',
     'home.lead':
         'Join from your phone without losing the same lobby, controls, and notices as web and desktop.',
     'home.upcoming': 'Upcoming',

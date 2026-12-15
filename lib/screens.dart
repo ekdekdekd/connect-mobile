@@ -18,6 +18,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Meeting> meetings = [];
   String? error;
   bool busy = false;
+  String pmiDisplay = '';
 
   @override
   void initState() {
@@ -34,12 +35,29 @@ class _HomeScreenState extends State<HomeScreen> {
     // Meetings list requires an authenticated session; never call the
     // unscoped public dump path (server now rejects unauthenticated lists).
     if (accessToken == null || accessToken!.isEmpty) {
-      if (mounted) setState(() => meetings = []);
+      if (mounted) {
+        setState(() {
+          meetings = [];
+          pmiDisplay = '';
+        });
+      }
       return;
     }
     try {
       final items = await api.listMeetings();
-      if (mounted) setState(() => meetings = items);
+      String pmi = '';
+      try {
+        final room = await api.getPersonalRoom();
+        final display = (room['meeting_id_display'] as String?) ?? '';
+        final meeting = room['meeting'] as Map<String, dynamic>?;
+        pmi = display.isNotEmpty ? display : ((meeting?['id'] as String?) ?? '');
+      } catch (_) {}
+      if (mounted) {
+        setState(() {
+          meetings = items;
+          pmiDisplay = pmi;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -50,7 +68,75 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _newMeeting() async {
+  Future<void> _openNewMeeting() async {
+    final signedIn = accessToken != null && accessToken!.isNotEmpty;
+    if (!signedIn) {
+      await _startMeeting('generate');
+      return;
+    }
+    final l10n = localeController.l10n;
+    var mode = 'generate';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setLocal) {
+            return AlertDialog(
+              title: Text(l10n.t('home.newMeetingDialogTitle')),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.t('home.newMeetingDialogLead')),
+                  const SizedBox(height: 12),
+                  Text(
+                    l10n.t('schedule.meetingId'),
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  RadioListTile<String>(
+                    dense: true,
+                    title: Text(l10n.t('schedule.generateAuto')),
+                    value: 'generate',
+                    groupValue: mode,
+                    onChanged: (v) => setLocal(() => mode = v ?? 'generate'),
+                  ),
+                  RadioListTile<String>(
+                    dense: true,
+                    title: Text(l10n.t('schedule.personalMeetingId')),
+                    subtitle: Text(
+                      pmiDisplay.isNotEmpty
+                          ? pmiDisplay
+                          : l10n.t('schedule.pmiNeedSignIn'),
+                    ),
+                    value: 'pmi',
+                    groupValue: mode,
+                    onChanged: pmiDisplay.isEmpty
+                        ? null
+                        : (v) => setLocal(() => mode = v ?? 'pmi'),
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(l10n.t('home.cancel')),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(l10n.t('home.startMeeting')),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    if (confirmed == true) {
+      await _startMeeting(mode);
+    }
+  }
+
+  Future<void> _startMeeting(String meetingIdMode) async {
     setState(() {
       busy = true;
       error = null;
@@ -59,6 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final mt = await api.createMeeting(
         'Instant meeting',
         lobbyEnabled: accessToken != null && accessToken!.isNotEmpty,
+        meetingIdMode: meetingIdMode,
       );
       activeJoin = JoinContext(meetingId: mt.id, displayName: 'Host');
       if (!mounted) return;
@@ -113,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
               const SizedBox(height: 24),
               FilledButton(
-                onPressed: busy ? null : _newMeeting,
+                onPressed: busy ? null : _openNewMeeting,
                 child: Text(busy ? l10n.t('home.creating') : l10n.t('home.newMeeting')),
               ),
               const SizedBox(height: 12),
@@ -363,33 +450,91 @@ class _JoinScreenState extends State<JoinScreen> {
   }
 }
 
-class ScheduleScreen extends StatelessWidget {
+class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
 
   @override
+  State<ScheduleScreen> createState() => _ScheduleScreenState();
+}
+
+class _ScheduleScreenState extends State<ScheduleScreen> {
+  String meetingIdMode = 'generate';
+  String pmiDisplay = '';
+
+  @override
+  void initState() {
+    super.initState();
+    if (accessToken != null && accessToken!.isNotEmpty) {
+      unawaited(() async {
+        try {
+          final room = await api.getPersonalRoom();
+          final display = (room['meeting_id_display'] as String?) ?? '';
+          final meeting = room['meeting'] as Map<String, dynamic>?;
+          final pmi =
+              display.isNotEmpty ? display : ((meeting?['id'] as String?) ?? '');
+          if (mounted) setState(() => pmiDisplay = pmi);
+        } catch (_) {}
+      }());
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Schedule')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Text('Set a title, start time, and duration.'),
-          const SizedBox(height: 16),
-          const TextField(decoration: InputDecoration(labelText: 'Title')),
-          const SizedBox(height: 12),
-          const TextField(decoration: InputDecoration(labelText: 'Start (local)')),
-          const SizedBox(height: 12),
-          const TextField(
-            decoration: InputDecoration(labelText: 'Duration (minutes)'),
-            keyboardType: TextInputType.number,
+    return ListenableBuilder(
+      listenable: localeController,
+      builder: (context, _) {
+        final l10n = localeController.l10n;
+        final signedIn = accessToken != null && accessToken!.isNotEmpty;
+        return Scaffold(
+          appBar: AppBar(title: Text(l10n.t('nav.schedule'))),
+          body: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              const Text('Set a title, start time, and duration.'),
+              const SizedBox(height: 16),
+              const TextField(decoration: InputDecoration(labelText: 'Title')),
+              const SizedBox(height: 12),
+              const TextField(decoration: InputDecoration(labelText: 'Start (local)')),
+              const SizedBox(height: 12),
+              const TextField(
+                decoration: InputDecoration(labelText: 'Duration (minutes)'),
+                keyboardType: TextInputType.number,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.t('schedule.meetingId'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              RadioListTile<String>(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.t('schedule.generateAuto')),
+                value: 'generate',
+                groupValue: meetingIdMode,
+                onChanged: (v) => setState(() => meetingIdMode = v ?? 'generate'),
+              ),
+              RadioListTile<String>(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.t('schedule.personalMeetingId')),
+                subtitle: Text(
+                  signedIn && pmiDisplay.isNotEmpty
+                      ? pmiDisplay
+                      : l10n.t('schedule.pmiNeedSignIn'),
+                ),
+                value: 'pmi',
+                groupValue: meetingIdMode,
+                onChanged: (!signedIn || pmiDisplay.isEmpty)
+                    ? null
+                    : (v) => setState(() => meetingIdMode = v ?? 'pmi'),
+              ),
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Save draft (stub)'),
+              ),
+            ],
           ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Save draft (stub)'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

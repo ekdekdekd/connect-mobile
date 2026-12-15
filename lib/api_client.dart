@@ -194,11 +194,16 @@ class EkdConnectClient {
     String title, {
     bool lobbyEnabled = true,
     String? passcode,
+    bool usePmi = false,
+    String meetingIdMode = 'generate',
   }) async {
+    final pmi = usePmi || meetingIdMode == 'pmi';
     final body = <String, dynamic>{
       'title': title,
       'kind': 'instant',
       'lobby_enabled': lobbyEnabled,
+      'meeting_id_mode': pmi ? 'pmi' : 'generate',
+      'use_pmi': pmi,
     };
     if (passcode != null && passcode.isNotEmpty) {
       body['passcode'] = passcode;
