@@ -83,30 +83,28 @@ jobs:
           flutter build apk --release
 
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
-          APSIGNER="$(find "$SDK" -type f -name apksigner 2>/dev/null | sort -V | tail -n1)"
-          ZIPALIGN="$(find "$SDK" -type f -name zipalign 2>/dev/null | sort -V | tail -n1)"
-          if [ -z "${APSIGNER:-}" ] || [ -z "${ZIPALIGN:-}" ]; then
-            echo "::error::apksigner/zipalign not found under $SDK"
-            find "$SDK" -type f \( -name apksigner -o -name zipalign \) 2>/dev/null | head -n 40 || true
+          APSIGNER="$(find "$SDK" -type f -name apksigner 2>/dev/null | sort -V | tail -n1 || true)"
+          if [ -z "${APSIGNER:-}" ]; then
+            echo "::error::apksigner not found under $SDK"
+            find "$SDK" -type f -name 'apksigner*' 2>/dev/null | head -n 40 || true
             exit 1
           fi
 
           RAW="build/app/outputs/flutter-apk/app-release.apk"
-          ALIGNED="/tmp/ekd-aligned-$$.apk"
           SIGNED="/tmp/ekd-signed-$$.apk"
-          # AGP/Flutter may emit META-INF stubs while apksigner still reports v1=false.
-          # Force a clean zipalign + apksigner resign with both schemes enabled.
-          "$ZIPALIGN" -f -p 4 "$RAW" "$ALIGNED"
+          # AGP 9 can emit META-INF/*.RSA while apksigner still reports v1=false.
+          # Re-sign with apksigner so both schemes verify (Flutter APK is already aligned).
+          # Use env: pass forms so base64 keystore passwords with /+ do not break pass:.
           "$APSIGNER" sign \
             --ks "${ANDROID_KEYSTORE_PATH}" \
-            --ks-pass "pass:${ANDROID_KEYSTORE_PASSWORD}" \
+            --ks-pass "env:ANDROID_KEYSTORE_PASSWORD" \
             --ks-key-alias "${ANDROID_KEY_ALIAS}" \
-            --key-pass "pass:${ANDROID_KEY_PASSWORD}" \
+            --key-pass "env:ANDROID_KEY_PASSWORD" \
             --v1-signing-enabled true \
             --v2-signing-enabled true \
             --v3-signing-enabled false \
             --out "$SIGNED" \
-            "$ALIGNED"
+            "$RAW"
 
           mkdir -p dist
           TAG="${GITHUB_REF_NAME#v}"
