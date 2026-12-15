@@ -218,6 +218,31 @@ class EkdConnectClient {
       '/meetings/${Uri.encodeComponent(meetingId)}/lobby/admit',
     );
   }
+
+  Future<Map<String, dynamic>> getPersonalRoom() async {
+    final data = await _request('GET', '/me/personal-room');
+    return data!;
+  }
+
+  Future<Map<String, dynamic>> updatePersonalRoom({
+    String? passcode,
+    bool? lobbyEnabled,
+  }) async {
+    final body = <String, dynamic>{};
+    if (passcode != null) body['passcode'] = passcode;
+    if (lobbyEnabled != null) body['lobby_enabled'] = lobbyEnabled;
+    final data = await _request('PATCH', '/me/personal-room', body: body);
+    return data!;
+  }
+
+  Future<Map<String, dynamic>> claimHost(String meetingId, String hostKey) async {
+    final data = await _request(
+      'POST',
+      '/meetings/${Uri.encodeComponent(meetingId)}/claim-host',
+      body: {'host_key': hostKey},
+    );
+    return data!;
+  }
 }
 
 final api = EkdConnectClient();
@@ -229,8 +254,22 @@ String parseMeetingId(String input) {
   if (uri != null && uri.hasScheme) {
     final q = uri.queryParameters['meeting'];
     if (q != null && q.isNotEmpty) return q;
-    if (uri.pathSegments.isNotEmpty) return uri.pathSegments.last;
+    final segs = uri.pathSegments;
+    for (var i = 0; i < segs.length; i++) {
+      if ((segs[i] == 'j' || segs[i] == 'join') && i + 1 < segs.length) {
+        return segs[i + 1];
+      }
+    }
+    if (segs.isNotEmpty) return segs.last;
   }
+  final digits = trimmed.replaceAll(RegExp(r'\s+'), '');
+  if (RegExp(r'^\d{9,11}$').hasMatch(digits)) return digits;
   final match = RegExp(r'mtg_[\w-]+', caseSensitive: false).firstMatch(trimmed);
-  return match?.group(0) ?? trimmed;
+  return match?.group(0) ?? digits;
+}
+
+String parsePasscodeFromLink(String input) {
+  final uri = Uri.tryParse(input.trim());
+  if (uri == null || !uri.hasScheme) return '';
+  return uri.queryParameters['pwd'] ?? '';
 }

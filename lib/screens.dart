@@ -286,7 +286,12 @@ class _JoinScreenState extends State<JoinScreen> {
     activeJoin = JoinContext(
       meetingId: id,
       displayName: 'Guest',
-      passcode: passcode.text.isEmpty ? null : passcode.text,
+      passcode: () {
+        final fromField = passcode.text.trim();
+        if (fromField.isNotEmpty) return fromField;
+        final fromLink = parsePasscodeFromLink(meeting.text);
+        return fromLink.isEmpty ? null : fromLink;
+      }(),
     );
     Navigator.pushNamed(context, '/prejoin');
   }
