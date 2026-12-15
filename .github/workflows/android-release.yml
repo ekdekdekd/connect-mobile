@@ -23,7 +23,8 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.24.5"
+          # material_ui >=0.0.2 needs Dart >=3.12; Flutter 3.24 ships Dart 3.5.
+          flutter-version: "3.29.0"
           channel: stable
           cache: true
 
