@@ -30,7 +30,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         setState(() {
           meetings = [];
-          error = 'API offline — use Join with mtg_demo when server is up.';
+          error = 'Could not load meetings. Check your connection and try again.';
         });
       }
     }
@@ -212,7 +212,7 @@ class _AuthScreenState extends State<AuthScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'Guests can still join by link without an account (MTG-002). Dev sessions issue real bearer tokens.',
+              'Guests can join by link without an account. Sign in to host and manage meetings.',
             ),
             const SizedBox(height: 16),
             TextField(
@@ -269,7 +269,7 @@ class _JoinScreenState extends State<JoinScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Paste a meeting link or ID. Passcode optional (MTG-012).'),
+            const Text('Paste a meeting link or ID. Passcode is optional.'),
             const SizedBox(height: 16),
             TextField(
               controller: meeting,
@@ -310,7 +310,7 @@ class ScheduleScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text('Title, time zone, duration (MTG-011).'),
+          const Text('Set a title, start time, and duration.'),
           const SizedBox(height: 16),
           const TextField(decoration: InputDecoration(labelText: 'Title')),
           const SizedBox(height: 12),
@@ -515,7 +515,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Waiting room default for guests (MTG-014).'),
+            const Text('Waiting room — the host will let you in.'),
             const SizedBox(height: 16),
             const Text('Please wait — the host will let you in.'),
             Text('Waiting: $waiting'),
@@ -524,7 +524,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
             const Spacer(),
             FilledButton(
               onPressed: busy ? null : _admit,
-              child: Text(busy ? 'Admitting…' : 'Admit all (host / dev)'),
+              child: Text(busy ? 'Admitting…' : 'Admit all'),
             ),
           ],
         ),
@@ -569,7 +569,7 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                   const Spacer(),
                   Text(
-                    'LiveKit: $mode',
+                    meetingId,
                     style: const TextStyle(color: EkdColors.lightGold, fontSize: 12),
                   ),
                 ],
@@ -599,8 +599,8 @@ class _RoomScreenState extends State<RoomScreen> {
                       const SizedBox(height: 8),
                       Text(
                         mode == 'live'
-                            ? 'Room token ready — attach livekit_client (MSC-035 #2).'
-                            : 'Placeholder token. Meeting $meetingId. Recording not on phone (MTG-361).',
+                            ? 'You’re in the meeting. Video and audio connect when media is available.'
+                            : 'You’re in the meeting. Media connects when the host’s room is ready.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(color: EkdColors.ivory),
                       ),
@@ -693,7 +693,7 @@ class AfterScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'Hosts who need to record should use desktop or a supported browser (MTG-361).',
+              'Thanks for joining. Recording is available on desktop or a supported browser.',
             ),
             const SizedBox(height: 20),
             FilledButton(
@@ -722,23 +722,21 @@ class SettingsScreen extends StatelessWidget {
         children: [
           SwitchListTile(
             title: const Text('Low-data mode'),
-            subtitle: const Text('Audio + optional small video (MTG-302)'),
+            subtitle: const Text('Prefer audio; keep video small when needed'),
             value: true,
             onChanged: (_) {},
           ),
           const ListTile(
-            title: Text('LiveKit Flutter SDK'),
-            subtitle: Text(
-              'MTG-343 / MSC-035 — pin livekit_client after credentials (see web docs/proofs)',
-            ),
+            title: Text('Media'),
+            subtitle: Text('Camera and microphone use your device settings'),
           ),
           const ListTile(
             title: Text('Notifications'),
-            subtitle: Text('Push stubs — APNs/FCM later (MTG-351)'),
+            subtitle: Text('Meeting reminders and invites'),
           ),
           const ListTile(
             title: Text('Account deletion'),
-            subtitle: Text('Required in-app before store submission (MTG-357)'),
+            subtitle: Text('Request deletion of your EKD Connect account'),
           ),
         ],
       ),
