@@ -1,5 +1,6 @@
 /// Typed API client (MTG-370). Keep aligned with connect-web/clients/dart.
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiException implements Exception {
@@ -96,8 +97,12 @@ JoinContext? activeJoin;
 String? accessToken;
 
 class EkdConnectClient {
-  /// Local default. Production: `https://connect.ekddigital.com/v1`.
-  EkdConnectClient({this.baseUrl = 'http://127.0.0.1:8080/v1'});
+  /// Debug → localhost. Release → production API unless [baseUrl] is passed.
+  EkdConnectClient({String? baseUrl})
+      : baseUrl = baseUrl ??
+            (kReleaseMode
+                ? 'https://connect.ekddigital.com/v1'
+                : 'http://127.0.0.1:8080/v1');
   final String baseUrl;
 
   Future<Map<String, dynamic>?> _request(
