@@ -96,6 +96,7 @@ JoinContext? activeJoin;
 String? accessToken;
 
 class EkdConnectClient {
+  /// Local default. Production: `https://connect.ekddigital.com/v1`.
   EkdConnectClient({this.baseUrl = 'http://127.0.0.1:8080/v1'});
   final String baseUrl;
 
