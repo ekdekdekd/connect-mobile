@@ -10,7 +10,7 @@ The 0.1.1 sideload APK was **v2-signed only** (AGP 9 / Flutter release defaults 
 
 when `META-INF/*.RSA` (v1) is missing — even if the APK Signing Block (v2) is present.
 
-**Fix:** CI generates/loads an upload keystore, builds the APK, then **re-signs with `apksigner` (`--v1-signing-enabled true --v2-signing-enabled true`)** — AGP 9 alone can leave META-INF files that still fail v1 verify. CI gates publish on `apksigner verify` reporting v1+v2 true.
+**Fix:** CI strips prior META-INF sigs, zipaligns, then **re-signs with `apksigner` (`--v1-signing-enabled true --v2-signing-enabled true`)** using `env:` password providers (hex passwords when CI generates a keystore — base64 `pass:` broke v1). Publish is gated on `apksigner verify` reporting v1+v2 true.
 
 ## In-app updates (current)
 
@@ -45,4 +45,4 @@ Never commit `.jks` / `.keystore` / passwords / `key.properties`.
 ## Download
 
 Latest Android APK: https://github.com/ekdekdekd/connect-mobile/releases  
-Example asset: `EKD-Connect-0.1.5-android.apk`
+Example asset: `EKD-Connect-0.1.6-android.apk`

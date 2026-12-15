@@ -50,7 +50,8 @@ jobs:
             echo "source=secret" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::ANDROID_KEYSTORE_* secrets missing — generating a CI upload keystore for this run. Set repo secrets for a stable sideload/Play identity (see docs/signing.md)."
-            STORE_PASS="$(openssl rand -base64 24)"
+            # Hex only — base64 passwords include +/= and historically broke pass: forms.
+            STORE_PASS="$(openssl rand -hex 24)"
             KEY_ALIAS="ekdconnect"
             KEY_PASS="$STORE_PASS"
             keytool -genkeypair -v \
@@ -91,10 +92,19 @@ jobs:
           fi
 
           RAW="build/app/outputs/flutter-apk/app-release.apk"
+          STRIPPED="/tmp/ekd-stripped-$$.apk"
+          ALIGNED="/tmp/ekd-aligned-$$.apk"
           SIGNED="/tmp/ekd-signed-$$.apk"
+          ZIPALIGN="$(find "$SDK" -type f -name zipalign 2>/dev/null | sort -V | tail -n1 || true)"
+          if [ -z "${ZIPALIGN:-}" ]; then
+            echo "::error::zipalign not found under $SDK"
+            exit 1
+          fi
           # AGP 9 can emit META-INF/*.RSA while apksigner still reports v1=false.
-          # Re-sign with apksigner so both schemes verify (Flutter APK is already aligned).
-          # Use env: pass forms so base64 keystore passwords with /+ do not break pass:.
+          # Strip prior JAR sigs, zipalign, then resign with env: pass providers.
+          cp "$RAW" "$STRIPPED"
+          zip -d "$STRIPPED" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' 'META-INF/MANIFEST.MF' || true
+          "$ZIPALIGN" -f -p 4 "$STRIPPED" "$ALIGNED"
           "$APSIGNER" sign \
             --ks "${ANDROID_KEYSTORE_PATH}" \
             --ks-pass "env:ANDROID_KEYSTORE_PASSWORD" \
@@ -104,7 +114,7 @@ jobs:
             --v2-signing-enabled true \
             --v3-signing-enabled false \
             --out "$SIGNED" \
-            "$RAW"
+            "$ALIGNED"
 
           mkdir -p dist
           TAG="${GITHUB_REF_NAME#v}"

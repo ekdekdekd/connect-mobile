@@ -20,7 +20,7 @@ See parent `../TRACKING.md`.
 | --- | --- | --- | --- | --- |
 | done | done | done | done (needs LIVEKIT_*) | done |
 
-Release: **0.1.5+7** — EKD launcher icons (mipmap + anydpi adaptive), CI **apksigner resign v1+v2** (AGP left META-INF but reported v1=false), flexible Update now / Update later via GitHub Releases. Tag `v0.1.5`.
+Release: **0.1.6+8** — EKD icons + CI apksigner resign with hex passwords / `env:` pass (fixes v1=false after resign). Tag `v0.1.6`.
 
 ## Next
 - Screen share + reactions parity with web (`flutter pub get` required; Flutter SDK must be on PATH)
