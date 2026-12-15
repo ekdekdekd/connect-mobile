@@ -10,6 +10,31 @@ class ApiException implements Exception {
   final String title;
   final String? detail;
 
+  /// User-facing join/auth messages (avoid raw detail keys like "check the invitation").
+  String get userMessage {
+    switch (code) {
+      case 'EKDC-MEET-002':
+        return 'Enter a display name.';
+      case 'EKDC-MEET-003':
+        return 'Meeting not found. Check the meeting ID or link.';
+      case 'EKDC-MEET-019':
+        return 'Incorrect passcode. Enter the passcode from the invitation, or ask the host.';
+      case 'EKDC-MEET-020':
+        return 'This meeting is locked. Ask the host to unlock it.';
+      case 'EKDC-MEET-021':
+        return 'Sign in is required to join this meeting.';
+      case 'EKDC-MEDIA-001':
+        return 'Could not prepare media. You can still enter the lobby or room.';
+      default:
+        if (detail != null &&
+            detail!.isNotEmpty &&
+            detail!.toLowerCase() != 'check the invitation') {
+          return detail!;
+        }
+        return title.isNotEmpty ? title : toString();
+    }
+  }
+
   @override
   String toString() => 'ApiException($status $code: ${detail ?? title})';
 }
