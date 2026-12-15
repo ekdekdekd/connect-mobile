@@ -82,12 +82,14 @@ class JoinResponse {
     required this.meeting,
     this.roomToken,
     required this.media,
+    this.isHost = false,
   });
   final String state;
   final String participantId;
   final Meeting meeting;
   final String? roomToken;
   final MediaInfo media;
+  final bool isHost;
 
   factory JoinResponse.fromJson(Map<String, dynamic> j) => JoinResponse(
         state: j['state'] as String,
@@ -95,6 +97,7 @@ class JoinResponse {
         meeting: Meeting.fromJson(j['meeting'] as Map<String, dynamic>),
         roomToken: j['room_token'] as String?,
         media: MediaInfo.fromJson(j['media'] as Map<String, dynamic>?),
+        isHost: j['is_host'] == true,
       );
 }
 
@@ -107,6 +110,7 @@ class JoinContext {
     this.roomToken,
     this.mediaMode,
     this.mediaUrl,
+    this.isHost = false,
   });
   String meetingId;
   String displayName;
@@ -115,6 +119,7 @@ class JoinContext {
   String? roomToken;
   String? mediaMode;
   String? mediaUrl;
+  bool isHost;
 }
 
 /// Process-wide join context for the IA flow (no secure storage yet).

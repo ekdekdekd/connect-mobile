@@ -446,6 +446,7 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
         roomToken: res.roomToken,
         mediaMode: res.media.mode,
         mediaUrl: res.media.url,
+        isHost: res.isHost,
       );
       if (!mounted) return;
       if (res.state == 'admitted') {
@@ -540,10 +541,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
   int waiting = 0;
   String? error;
   bool busy = false;
+  bool isHost = false;
 
   @override
   void initState() {
     super.initState();
+    isHost = activeJoin?.isHost == true;
     timer = Timer.periodic(const Duration(seconds: 2), (_) => _poll());
     _poll();
   }
@@ -560,7 +563,12 @@ class _LobbyScreenState extends State<LobbyScreen> {
     try {
       final st = await api.lobbyStatus(ctx.meetingId, ctx.participantId);
       if (!mounted) return;
-      setState(() => waiting = st['waiting_count'] as int? ?? 0);
+      final host = st['is_host'] == true;
+      ctx.isHost = host;
+      setState(() {
+        isHost = host;
+        waiting = host ? (st['waiting_count'] as int? ?? 0) : 0;
+      });
       if (st['state'] == 'admitted') {
         ctx.roomToken = st['room_token'] as String?;
         final media = st['media'] as Map<String, dynamic>?;
@@ -576,7 +584,7 @@ class _LobbyScreenState extends State<LobbyScreen> {
 
   Future<void> _admit() async {
     final ctx = activeJoin;
-    if (ctx == null) return;
+    if (ctx == null || !isHost) return;
     setState(() {
       busy = true;
       error = null;
@@ -603,14 +611,15 @@ class _LobbyScreenState extends State<LobbyScreen> {
             const Text('Waiting room — the host will let you in.'),
             const SizedBox(height: 16),
             const Text('Please wait — the host will let you in.'),
-            Text('Waiting: $waiting'),
+            if (isHost) Text('Waiting: $waiting'),
             if (error != null)
               Text(error!, style: const TextStyle(color: EkdColors.maroon)),
             const Spacer(),
-            FilledButton(
-              onPressed: busy ? null : _admit,
-              child: Text(busy ? 'Admitting…' : 'Admit all'),
-            ),
+            if (isHost)
+              FilledButton(
+                onPressed: busy ? null : _admit,
+                child: Text(busy ? 'Admitting…' : 'Admit all'),
+              ),
           ],
         ),
       ),
