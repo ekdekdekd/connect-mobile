@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'api_client.dart';
+import 'brand.dart';
 import 'theme.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -78,14 +79,8 @@ class _HomeScreenState extends State<HomeScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text(
-            'EKD Connect',
-            style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                  color: EkdColors.brown,
-                  fontWeight: FontWeight.w700,
-                ),
-          ),
-          const SizedBox(height: 8),
+          const EkdBrandMark(size: 64),
+          const SizedBox(height: 12),
           Text(
             'Join from your phone without losing the same lobby, controls, and notices as web and desktop.',
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
@@ -120,10 +115,11 @@ class _HomeScreenState extends State<HomeScreen> {
           Text('Upcoming', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           if (meetings.isEmpty)
-            const _UpcomingTile(
-              title: 'Sunday leadership huddle',
-              when: 'mtg_demo',
-              meetingId: 'mtg_demo',
+            Text(
+              'No upcoming meetings yet. Join with a link or start a new meeting.',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: EkdColors.charcoal.withValues(alpha: 0.7),
+                  ),
             )
           else
             ...meetings.map(
@@ -206,37 +202,44 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Sign in')),
-      body: Padding(
+      body: ListView(
         padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Guests can join by link without an account. Sign in to host and manage meetings.',
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: email,
-              decoration: const InputDecoration(labelText: 'Email'),
-              keyboardType: TextInputType.emailAddress,
-            ),
+        children: [
+          const EkdBrandMark(size: 48, centered: true),
+          const SizedBox(height: 20),
+          const Text(
+            'Guests can join by link without an account. Sign in to host and manage meetings.',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: email,
+            decoration: const InputDecoration(labelText: 'Email'),
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: password,
+            decoration: const InputDecoration(labelText: 'Password'),
+            obscureText: true,
+            autofillHints: const [AutofillHints.password],
+          ),
+          if (error != null) ...[
             const SizedBox(height: 12),
-            TextField(
-              controller: password,
-              decoration: const InputDecoration(labelText: 'Password'),
-              obscureText: true,
-            ),
-            if (error != null) ...[
-              const SizedBox(height: 12),
-              Text(error!, style: const TextStyle(color: EkdColors.maroon)),
-            ],
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: busy ? null : _signIn,
-              child: Text(busy ? 'Signing in…' : 'Sign in'),
-            ),
+            Text(error!, style: const TextStyle(color: EkdColors.maroon)),
           ],
-        ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: busy ? null : _signIn,
+            child: Text(busy ? 'Signing in…' : 'Sign in'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton(
+            onPressed: () => Navigator.pushReplacementNamed(context, '/join'),
+            child: const Text('Join as guest'),
+          ),
+        ],
       ),
     );
   }
@@ -250,8 +253,9 @@ class JoinScreen extends StatefulWidget {
 }
 
 class _JoinScreenState extends State<JoinScreen> {
-  final meeting = TextEditingController(text: 'mtg_demo');
+  final meeting = TextEditingController();
   final passcode = TextEditingController();
+  String? error;
 
   @override
   void dispose() {
@@ -260,41 +264,69 @@ class _JoinScreenState extends State<JoinScreen> {
     super.dispose();
   }
 
+  void _continue() {
+    final id = parseMeetingId(meeting.text);
+    if (id.isEmpty) {
+      setState(() => error = 'Enter a meeting link or ID to continue.');
+      return;
+    }
+    activeJoin = JoinContext(
+      meetingId: id,
+      displayName: 'Guest',
+      passcode: passcode.text.isEmpty ? null : passcode.text,
+    );
+    Navigator.pushNamed(context, '/prejoin');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Join')),
-      body: Padding(
+      body: ListView(
         padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Paste a meeting link or ID. Passcode is optional.'),
-            const SizedBox(height: 16),
-            TextField(
-              controller: meeting,
-              decoration: const InputDecoration(labelText: 'Meeting link or ID'),
+        children: [
+          const EkdBrandMark(size: 48, centered: true),
+          const SizedBox(height: 20),
+          Text(
+            'Join a meeting',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Paste a meeting link or ID. Passcode is optional. Guests do not need an account.',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: meeting,
+            decoration: const InputDecoration(
+              labelText: 'Meeting link or ID',
+              hintText: 'https://connect.ekddigital.com/join?meeting=…',
             ),
+            textInputAction: TextInputAction.next,
+            onChanged: (_) {
+              if (error != null) setState(() => error = null);
+            },
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: passcode,
+            decoration: const InputDecoration(labelText: 'Passcode (optional)'),
+            obscureText: true,
+          ),
+          if (error != null) ...[
             const SizedBox(height: 12),
-            TextField(
-              controller: passcode,
-              decoration: const InputDecoration(labelText: 'Passcode (optional)'),
-              obscureText: true,
-            ),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: () {
-                activeJoin = JoinContext(
-                  meetingId: parseMeetingId(meeting.text),
-                  displayName: 'Guest',
-                  passcode: passcode.text.isEmpty ? null : passcode.text,
-                );
-                Navigator.pushNamed(context, '/prejoin');
-              },
-              child: const Text('Continue to pre-join'),
-            ),
+            Text(error!, style: const TextStyle(color: EkdColors.maroon)),
           ],
-        ),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: _continue,
+            child: const Text('Continue to pre-join'),
+          ),
+        ],
       ),
     );
   }
@@ -356,8 +388,11 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
   }
 
   Future<void> _join() async {
-    final ctx = activeJoin ??
-        JoinContext(meetingId: 'mtg_demo', displayName: name.text.trim());
+    final ctx = activeJoin;
+    if (ctx == null || ctx.meetingId.isEmpty) {
+      setState(() => error = 'No meeting selected. Go back and enter a meeting link or ID.');
+      return;
+    }
     setState(() {
       busy = true;
       error = null;
@@ -397,7 +432,11 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          Text('Meeting: ${activeJoin?.meetingId ?? 'mtg_demo'}'),
+          Text(
+            activeJoin?.meetingId.isNotEmpty == true
+                ? 'Meeting: ${activeJoin!.meetingId}'
+                : 'No meeting selected',
+          ),
           const SizedBox(height: 12),
           Container(
             height: 180,

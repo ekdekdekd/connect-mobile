@@ -1,4 +1,4 @@
-/// Typed API client (MTG-370). Keep aligned with connect-web/clients/dart.
+// Typed API client (MTG-370). Keep aligned with connect-web/clients/dart.
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -212,7 +212,7 @@ final api = EkdConnectClient();
 
 String parseMeetingId(String input) {
   final trimmed = input.trim();
-  if (trimmed.isEmpty) return 'mtg_demo';
+  if (trimmed.isEmpty) return '';
   final uri = Uri.tryParse(trimmed);
   if (uri != null && uri.hasScheme) {
     final q = uri.queryParameters['meeting'];
