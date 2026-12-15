@@ -160,11 +160,23 @@ class EkdConnectClient {
     return items.map(Meeting.fromJson).toList();
   }
 
-  Future<Meeting> createMeeting(String title) async {
+  Future<Meeting> createMeeting(
+    String title, {
+    bool lobbyEnabled = true,
+    String? passcode,
+  }) async {
+    final body = <String, dynamic>{
+      'title': title,
+      'kind': 'instant',
+      'lobby_enabled': lobbyEnabled,
+    };
+    if (passcode != null && passcode.isNotEmpty) {
+      body['passcode'] = passcode;
+    }
     final data = await _request(
       'POST',
       '/meetings',
-      body: {'title': title, 'kind': 'instant', 'lobby_enabled': true},
+      body: body,
       headers: {
         'Idempotency-Key': DateTime.now().microsecondsSinceEpoch.toString(),
       },

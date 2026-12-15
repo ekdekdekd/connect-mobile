@@ -44,7 +44,10 @@ class _HomeScreenState extends State<HomeScreen> {
       error = null;
     });
     try {
-      final mt = await api.createMeeting('Instant meeting');
+      final mt = await api.createMeeting(
+        'Instant meeting',
+        lobbyEnabled: accessToken != null && accessToken!.isNotEmpty,
+      );
       activeJoin = JoinContext(meetingId: mt.id, displayName: 'Host');
       if (!mounted) return;
       Navigator.pushNamed(context, '/prejoin');
