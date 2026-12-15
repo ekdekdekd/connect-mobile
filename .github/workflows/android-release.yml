@@ -77,40 +77,52 @@ jobs:
           echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
 
-      - name: Build signed release APK
+      - name: Build, resign v1+v2, and verify APK
         run: |
           set -euo pipefail
           flutter build apk --release
+
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          APSIGNER="$(find "$SDK" -type f -name apksigner 2>/dev/null | sort -V | tail -n1)"
+          ZIPALIGN="$(find "$SDK" -type f -name zipalign 2>/dev/null | sort -V | tail -n1)"
+          if [ -z "${APSIGNER:-}" ] || [ -z "${ZIPALIGN:-}" ]; then
+            echo "::error::apksigner/zipalign not found under $SDK"
+            find "$SDK" -type f \( -name apksigner -o -name zipalign \) 2>/dev/null | head -n 40 || true
+            exit 1
+          fi
+
+          RAW="build/app/outputs/flutter-apk/app-release.apk"
+          ALIGNED="/tmp/ekd-aligned-$$.apk"
+          SIGNED="/tmp/ekd-signed-$$.apk"
+          # AGP/Flutter may emit META-INF stubs while apksigner still reports v1=false.
+          # Force a clean zipalign + apksigner resign with both schemes enabled.
+          "$ZIPALIGN" -f -p 4 "$RAW" "$ALIGNED"
+          "$APSIGNER" sign \
+            --ks "${ANDROID_KEYSTORE_PATH}" \
+            --ks-pass "pass:${ANDROID_KEYSTORE_PASSWORD}" \
+            --ks-key-alias "${ANDROID_KEY_ALIAS}" \
+            --key-pass "pass:${ANDROID_KEY_PASSWORD}" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled false \
+            --out "$SIGNED" \
+            "$ALIGNED"
+
           mkdir -p dist
           TAG="${GITHUB_REF_NAME#v}"
           OUT="dist/EKD-Connect-${TAG}-android.apk"
-          cp build/app/outputs/flutter-apk/app-release.apk "$OUT"
+          cp "$SIGNED" "$OUT"
           echo "APK_PATH=$OUT" >> "$GITHUB_ENV"
           ls -lh "$OUT"
 
-      - name: Verify APK has v1 + v2 signatures
-        run: |
-          set -euo pipefail
-          APK="${APK_PATH:?}"
-          # Hard gate: classic META-INF signature files must exist (installers that
-          # only look for "signature files" fail on v2-only APKs from AGP 9).
-          unzip -l "$APK" | tee /tmp/apk-zip.txt
+          unzip -l "$OUT" | tee /tmp/apk-zip.txt
           grep -E 'META-INF/.+\.(RSA|DSA|EC)$' /tmp/apk-zip.txt
           grep -E 'META-INF/.+\.SF$' /tmp/apk-zip.txt
           grep -E 'META-INF/MANIFEST\.MF$' /tmp/apk-zip.txt
 
-          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
-          APSIGNER="$(find "$SDK" -type f \( -name apksigner -o -name apksigner.bat \) 2>/dev/null | sort -V | tail -n1 || true)"
-          if [ -n "$APSIGNER" ]; then
-            "$APSIGNER" verify --verbose "$APK" | tee /tmp/apk-verify.txt
-            grep -q "Verified using v1 scheme (JAR signing): true" /tmp/apk-verify.txt
-            grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-verify.txt
-          else
-            echo "::warning::apksigner not found under $SDK — checking APK Sig Block magic + jarsigner"
-            python3 -c 'import pathlib,sys; d=pathlib.Path(sys.argv[1]).read_bytes(); assert d.rfind(b"APK Sig Block 42")>=0, "missing APK Sig Block 42"; print("APK Sig Block 42 present")' "$APK"
-            jarsigner -verify -verbose -certs "$APK" | tee /tmp/jarsigner.txt
-            grep -qi "jar verified" /tmp/jarsigner.txt
-          fi
+          "$APSIGNER" verify --verbose "$OUT" | tee /tmp/apk-verify.txt
+          grep -q "Verified using v1 scheme (JAR signing): true" /tmp/apk-verify.txt
+          grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-verify.txt
           echo "APK signing OK (v1 + v2)"
 
       - uses: actions/upload-artifact@v4
