@@ -34,7 +34,7 @@ When Play publishing starts: use Play’s in-app update API for store builds; ke
 | `ANDROID_KEY_PASSWORD` | With keystore | Key password |
 | `ANDROID_GOOGLE_PLAY_JSON` | Optional | Play Console upload service account |
 
-Workflow: `.github/workflows/android-release.yml` on tags like `v0.1.3`.
+Workflow: `.github/workflows/android-release.yml` on tags like `v0.1.4`.
 
 If secrets are missing, CI **generates a one-off upload keystore**, signs with v1+v2, and still publishes. That APK installs, but the next CI-generated key will **not** update over it without uninstall — set the secrets above for a stable sideload/Play identity.
 
@@ -45,4 +45,4 @@ Never commit `.jks` / `.keystore` / passwords / `key.properties`.
 ## Download
 
 Latest Android APK: https://github.com/ekdekdekd/connect-mobile/releases  
-Example asset: `EKD-Connect-0.1.3-android.apk`
+Example asset: `EKD-Connect-0.1.4-android.apk`

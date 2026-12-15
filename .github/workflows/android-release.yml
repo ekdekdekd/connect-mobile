@@ -107,8 +107,7 @@ jobs:
             grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-verify.txt
           else
             echo "::warning::apksigner not found under $SDK — checking APK Sig Block magic + jarsigner"
-            python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); d=p.read_bytes();
-assert d.rfind(b"APK Sig Block 42")>=0, "missing APK Sig Block 42"; print("APK Sig Block 42 present")' "$APK"
+            python3 -c 'import pathlib,sys; d=pathlib.Path(sys.argv[1]).read_bytes(); assert d.rfind(b"APK Sig Block 42")>=0, "missing APK Sig Block 42"; print("APK Sig Block 42 present")' "$APK"
             jarsigner -verify -verbose -certs "$APK" | tee /tmp/jarsigner.txt
             grep -qi "jar verified" /tmp/jarsigner.txt
           fi

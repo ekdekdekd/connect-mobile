@@ -20,7 +20,7 @@ See parent `../TRACKING.md`.
 | --- | --- | --- | --- | --- |
 | done | done | done | done (needs LIVEKIT_*) | done |
 
-Release: **0.1.3+5** — EKD launcher icons (mipmap + anydpi adaptive), **v1+v2 signed** APKs (fixes “no signature files”), flexible Update now / Update later via GitHub Releases. Tag `v0.1.3` triggers android-release workflow.
+Release: **0.1.4+6** — EKD launcher icons (mipmap + anydpi adaptive), **v1+v2 signed** APKs (fixes “no signature files”), flexible Update now / Update later via GitHub Releases. Tag `v0.1.4` triggers android-release workflow.
 
 ## Next
 - Screen share + reactions parity with web (`flutter pub get` required; Flutter SDK must be on PATH)
