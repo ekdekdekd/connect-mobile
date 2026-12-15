@@ -30,29 +30,89 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
-      - name: Decode Android keystore (optional)
-        id: keystore
+      - name: Prepare Android signing (v1+v2 required)
+        id: signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 not set — building with Flutter default signing (debug/upload key). See docs/signing.md"
-            echo "present=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Build APK
-        env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
+          KS_PATH="android/app/upload.keystore"
+          mkdir -p android/app
+
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$KS_PATH"
+            STORE_PASS="${ANDROID_KEYSTORE_PASSWORD:?ANDROID_KEYSTORE_PASSWORD required with keystore secret}"
+            KEY_ALIAS="${ANDROID_KEY_ALIAS:?ANDROID_KEY_ALIAS required with keystore secret}"
+            KEY_PASS="${ANDROID_KEY_PASSWORD:?ANDROID_KEY_PASSWORD required with keystore secret}"
+            echo "source=secret" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::ANDROID_KEYSTORE_* secrets missing — generating a CI upload keystore for this run. Set repo secrets for a stable sideload/Play identity (see docs/signing.md)."
+            STORE_PASS="$(openssl rand -base64 24)"
+            KEY_ALIAS="ekdconnect"
+            KEY_PASS="$STORE_PASS"
+            keytool -genkeypair -v \
+              -storetype PKCS12 \
+              -keystore "$KS_PATH" \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$STORE_PASS" \
+              -keypass "$KEY_PASS" \
+              -dname "CN=EKD Connect CI, OU=Mobile, O=EKD Digital, C=GH"
+            echo "source=generated" >> "$GITHUB_OUTPUT"
+          fi
+
+          # Paths are resolved from android/app/ (see app/build.gradle.kts).
+          {
+            echo "storePassword=$STORE_PASS"
+            echo "keyPassword=$KEY_PASS"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=upload.keystore"
+          } > android/key.properties
+
+          echo "ANDROID_KEYSTORE_PATH=${GITHUB_WORKSPACE}/android/app/upload.keystore" >> "$GITHUB_ENV"
+          echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "ANDROID_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        run: |
+          set -euo pipefail
           flutter build apk --release
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/EKD-Connect-${GITHUB_REF_NAME#v}-android.apk" || \
-            cp build/app/outputs/flutter-apk/app-release.apk dist/EKD-Connect-android.apk
+          TAG="${GITHUB_REF_NAME#v}"
+          OUT="dist/EKD-Connect-${TAG}-android.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$OUT"
+          echo "APK_PATH=$OUT" >> "$GITHUB_ENV"
+          ls -lh "$OUT"
+
+      - name: Verify APK has v1 + v2 signatures
+        run: |
+          set -euo pipefail
+          APK="${APK_PATH:?}"
+          # Hard gate: classic META-INF signature files must exist (installers that
+          # only look for "signature files" fail on v2-only APKs from AGP 9).
+          unzip -l "$APK" | tee /tmp/apk-zip.txt
+          grep -E 'META-INF/.+\.(RSA|DSA|EC)$' /tmp/apk-zip.txt
+          grep -E 'META-INF/.+\.SF$' /tmp/apk-zip.txt
+          grep -E 'META-INF/MANIFEST\.MF$' /tmp/apk-zip.txt
+
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
+          APSIGNER="$(find "$SDK" -type f \( -name apksigner -o -name apksigner.bat \) 2>/dev/null | sort -V | tail -n1 || true)"
+          if [ -n "$APSIGNER" ]; then
+            "$APSIGNER" verify --verbose "$APK" | tee /tmp/apk-verify.txt
+            grep -q "Verified using v1 scheme (JAR signing): true" /tmp/apk-verify.txt
+            grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/apk-verify.txt
+          else
+            echo "::warning::apksigner not found under $SDK — checking APK Sig Block magic + jarsigner"
+            python3 -c 'import pathlib,sys; p=pathlib.Path(sys.argv[1]); d=p.read_bytes();
+assert d.rfind(b"APK Sig Block 42")>=0, "missing APK Sig Block 42"; print("APK Sig Block 42 present")' "$APK"
+            jarsigner -verify -verbose -certs "$APK" | tee /tmp/jarsigner.txt
+            grep -qi "jar verified" /tmp/jarsigner.txt
+          fi
+          echo "APK signing OK (v1 + v2)"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -78,5 +138,16 @@ jobs:
           generate_release_notes: true
           prerelease: true
           files: dist/*
+          body: |
+            ## Install
+            1. Download `EKD-Connect-*-android.apk`
+            2. Allow **Install unknown apps** for your browser/file manager
+            3. Open the APK — it is **v1+v2 signed** (required for sideload)
+
+            ## In-app updates
+            On launch (and **Settings → Check for updates**), the app checks GitHub Releases.
+            If a newer APK exists you get **Update now** or **Update later** (never forced).
+
+            See `docs/signing.md`.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

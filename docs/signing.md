@@ -2,13 +2,25 @@
 
 Repository: `ekdekdekd/connect-mobile`
 
+## Root cause (0.1.1 install failure)
+
+The 0.1.1 sideload APK was **v2-signed only** (AGP 9 / Flutter release defaults often omit JAR **v1**). Many Android package installers report:
+
+> APK contains no signature files
+
+when `META-INF/*.RSA` (v1) is missing — even if the APK Signing Block (v2) is present.
+
+**Fix:** release builds always enable **v1 + v2** signing, and CI runs `apksigner verify` + a META-INF signature-file check before publishing. Unsigned or v2-only APKs are rejected.
+
 ## In-app updates (current)
 
 **Play Store is not used yet.** Sideloaded Android builds:
 
-1. On launch (delayed) and from **Settings → Check for updates**, the app calls GitHub Releases (`/releases/latest`).
-2. If a newer `.apk` asset exists, it prompts and opens the download URL in the browser/file handler.
-3. The user installs with **Install unknown apps** enabled for that source.
+1. On launch (~4s delay) and from **Settings → Check for updates**, the app lists GitHub Releases (including prereleases — `/releases/latest` would skip them).
+2. If a newer `.apk` asset exists, it shows a dialog: **Update now** or **Update later** (never forced). “Later” dismisses that version for the session; Settings → Check again still offers it.
+3. **Update now** opens the APK download URL; the user installs with **Install unknown apps** enabled for that source.
+
+iOS: no sideload APK path; the checker no-ops off Android.
 
 When Play publishing starts: use Play’s in-app update API for store builds; keep the GitHub check for internal/sideload channels. Sync `lib/app_update.dart` `kAppVersionName` with `pubspec.yaml` `version:`.
 
@@ -16,14 +28,21 @@ When Play publishing starts: use Play’s in-app update API for store builds; ke
 
 | Secret | Required | Purpose |
 | --- | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | For Play/store-ready APKs | Base64-encoded release keystore |
+| `ANDROID_KEYSTORE_BASE64` | Recommended | Base64-encoded upload/release keystore (stable identity across releases) |
 | `ANDROID_KEYSTORE_PASSWORD` | With keystore | Keystore password |
 | `ANDROID_KEY_ALIAS` | With keystore | Key alias |
 | `ANDROID_KEY_PASSWORD` | With keystore | Key password |
 | `ANDROID_GOOGLE_PLAY_JSON` | Optional | Play Console upload service account |
 
-Workflow: `.github/workflows/android-release.yml` on tags like `v0.1.1-android`.
+Workflow: `.github/workflows/android-release.yml` on tags like `v0.1.3`.
 
-Without keystore secrets, CI still builds an APK (Flutter default signing) suitable for internal prerelease sideload — not for Play Store.
+If secrets are missing, CI **generates a one-off upload keystore**, signs with v1+v2, and still publishes. That APK installs, but the next CI-generated key will **not** update over it without uninstall — set the secrets above for a stable sideload/Play identity.
 
-Never commit `.jks` / `.keystore` / passwords.
+Local: put `android/key.properties` + `android/app/upload.keystore` (both gitignored patterns) or rely on debug signing with v1+v2 enabled in `build.gradle.kts`.
+
+Never commit `.jks` / `.keystore` / passwords / `key.properties`.
+
+## Download
+
+Latest Android APK: https://github.com/ekdekdekd/connect-mobile/releases  
+Example asset: `EKD-Connect-0.1.3-android.apk`

@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,12 +9,15 @@ import 'package:url_launcher/url_launcher.dart';
 import 'l10n.dart';
 
 /// Keep in sync with `pubspec.yaml` `version:` (name before `+build`).
-const String kAppVersionName = '0.1.1';
+const String kAppVersionName = '0.1.3';
 
 const String _releasesApi =
-    'https://api.github.com/repos/ekdekdekd/connect-mobile/releases/latest';
+    'https://api.github.com/repos/ekdekdekd/connect-mobile/releases?per_page=15';
 const String _releasesPage =
     'https://github.com/ekdekdekd/connect-mobile/releases';
+
+/// Session-only: versions the user tapped **Update later** for (AndVPN-style dismiss).
+final Set<String> _dismissedVersions = <String>{};
 
 class MobileUpdateOffer {
   MobileUpdateOffer({
@@ -59,22 +64,20 @@ bool isRemoteNewer(String remote, String installed) {
   return false;
 }
 
-Future<MobileUpdateOffer?> checkGithubApkUpdate({
-  String installedVersion = kAppVersionName,
-}) async {
-  final res = await http.get(
-    Uri.parse(_releasesApi),
-    headers: {
-      'Accept': 'application/vnd.github+json',
-      'User-Agent': 'EKD-Connect-Mobile/$installedVersion',
-    },
-  );
-  if (res.statusCode != 200) return null;
-  final body = jsonDecode(res.body);
-  if (body is! Map<String, dynamic>) return null;
+bool get _isAndroidSideloadTarget {
+  if (kIsWeb) return false;
+  try {
+    return Platform.isAndroid;
+  } catch (_) {
+    return false;
+  }
+}
+
+MobileUpdateOffer? _offerFromRelease(Map<String, dynamic> body) {
+  if (body['draft'] == true) return null;
   final tag = (body['tag_name'] as String?) ?? '';
   final remote = normalizeVersion(tag);
-  if (!isRemoteNewer(remote, installedVersion)) return null;
+  if (remote.isEmpty) return null;
 
   String? apkUrl;
   final assets = body['assets'];
@@ -99,6 +102,38 @@ Future<MobileUpdateOffer?> checkGithubApkUpdate({
   );
 }
 
+/// Uses the releases list (not `/latest`) so **prereleases** still surface for sideload.
+Future<MobileUpdateOffer?> checkGithubApkUpdate({
+  String installedVersion = kAppVersionName,
+  bool ignoreDismissed = false,
+}) async {
+  if (!_isAndroidSideloadTarget) return null;
+
+  final res = await http.get(
+    Uri.parse(_releasesApi),
+    headers: {
+      'Accept': 'application/vnd.github+json',
+      'User-Agent': 'EKD-Connect-Mobile/$installedVersion',
+    },
+  );
+  if (res.statusCode != 200) return null;
+  final decoded = jsonDecode(res.body);
+  if (decoded is! List) return null;
+
+  MobileUpdateOffer? best;
+  for (final item in decoded) {
+    if (item is! Map<String, dynamic>) continue;
+    final offer = _offerFromRelease(item);
+    if (offer == null) continue;
+    if (!isRemoteNewer(offer.version, installedVersion)) continue;
+    if (!ignoreDismissed && _dismissedVersions.contains(offer.version)) continue;
+    if (best == null || isRemoteNewer(offer.version, best.version)) {
+      best = offer;
+    }
+  }
+  return best;
+}
+
 Future<void> openUpdateDownload(MobileUpdateOffer offer) async {
   final uri = Uri.parse(offer.apkUrl);
   final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -107,7 +142,7 @@ Future<void> openUpdateDownload(MobileUpdateOffer offer) async {
   }
 }
 
-/// Silent check used after launch. Failures are ignored.
+/// Silent check used after launch. Failures are ignored. Never forced.
 Future<void> maybePromptGithubUpdate(BuildContext context) async {
   try {
     final offer = await checkGithubApkUpdate();
@@ -122,6 +157,7 @@ Future<void> showUpdateDialog(BuildContext context, MobileUpdateOffer offer) asy
   final t = localeController.l10n;
   await showDialog<void>(
     context: context,
+    barrierDismissible: true,
     builder: (ctx) {
       return AlertDialog(
         title: Text(t.t('update.availableTitle').replaceAll('{version}', offer.version)),
@@ -134,7 +170,10 @@ Future<void> showUpdateDialog(BuildContext context, MobileUpdateOffer offer) asy
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: () {
+              _dismissedVersions.add(offer.version);
+              Navigator.pop(ctx);
+            },
             child: Text(t.t('update.later')),
           ),
           FilledButton(
@@ -142,7 +181,7 @@ Future<void> showUpdateDialog(BuildContext context, MobileUpdateOffer offer) asy
               Navigator.pop(ctx);
               await openUpdateDownload(offer);
             },
-            child: Text(t.t('update.download')),
+            child: Text(t.t('update.now')),
           ),
         ],
       );
@@ -150,7 +189,7 @@ Future<void> showUpdateDialog(BuildContext context, MobileUpdateOffer offer) asy
   );
 }
 
-/// Manual check from Settings — surfaces errors.
+/// Manual check from Settings — surfaces errors; ignores session dismissals.
 Future<void> checkUpdatesManual(BuildContext context) async {
   final t = localeController.l10n;
   showDialog<void>(
@@ -167,7 +206,7 @@ Future<void> checkUpdatesManual(BuildContext context) async {
     ),
   );
   try {
-    final offer = await checkGithubApkUpdate();
+    final offer = await checkGithubApkUpdate(ignoreDismissed: true);
     if (!context.mounted) return;
     Navigator.of(context, rootNavigator: true).pop();
     if (offer == null) {

@@ -83,9 +83,10 @@ class L10n {
     'update.checking': 'Checking for updates…',
     'update.availableTitle': 'Update {version} available',
     'update.availableBody':
-        'A newer Android build is on GitHub Releases. Download the APK, then open it to install (allow Install unknown apps if prompted). Play Store in-app updates are not used yet.',
-    'update.download': 'Download APK',
-    'update.later': 'Later',
+        'A newer Android build is on GitHub Releases. Update now to download the APK, then open it to install (allow Install unknown apps if prompted). You can choose Update later — this is never forced.',
+    'update.download': 'Update now',
+    'update.now': 'Update now',
+    'update.later': 'Update later',
     'update.upToDate': 'You’re up to date',
     'update.failed': 'Could not check for updates',
     'update.currentVersion': 'Installed version {version}',
@@ -126,6 +127,18 @@ class L10n {
     'home.emptyMeetings':
         'Aucune réunion pour l’instant. Rejoignez via un lien ou démarrez-en une.',
     'common.open': 'Ouvrir',
+    'update.settingsTitle': 'Mises à jour',
+    'update.checkNow': 'Vérifier les mises à jour',
+    'update.checking': 'Vérification…',
+    'update.availableTitle': 'Mise à jour {version} disponible',
+    'update.availableBody':
+        'Une version Android plus récente est sur GitHub Releases. Mettez à jour maintenant pour télécharger l’APK, puis ouvrez-le pour installer. Vous pouvez choisir Plus tard — jamais forcé.',
+    'update.download': 'Mettre à jour',
+    'update.now': 'Mettre à jour',
+    'update.later': 'Plus tard',
+    'update.upToDate': 'Vous êtes à jour',
+    'update.failed': 'Impossible de vérifier les mises à jour',
+    'update.currentVersion': 'Version installée {version}',
   };
 
   static const _zh = <String, String>{
@@ -200,32 +213,4 @@ class L10n {
 
   String t(String key) {
     final table = switch (locale) {
-      AppLocale.en => _en,
-      AppLocale.fr => {..._en, ..._fr},
-      AppLocale.zh => {..._en, ..._zh},
-      AppLocale.ar => {..._en, ..._ar},
-    };
-    return table[key] ?? _en[key] ?? key;
-  }
-}
-
-class LocaleController extends ChangeNotifier {
-  LocaleController();
-
-  AppLocale _locale = AppLocale.en;
-  AppLocale get locale => _locale;
-  L10n get l10n => L10n(_locale);
-
-  Future<void> load() async {
-    // Session-only for now (pub.dev unreachable for shared_preferences in this environment).
-    notifyListeners();
-  }
-
-  Future<void> setLocale(AppLocale next) async {
-    _locale = next;
-    notifyListeners();
-  }
-}
-
-/// App-wide locale controller (loaded in main).
-final localeController = LocaleController();
+      AppLocale.en =

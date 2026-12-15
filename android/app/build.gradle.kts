@@ -1,8 +1,46 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
+}
+
+fun envOrProp(envName: String, propName: String): String? =
+    System.getenv(envName)?.takeIf { it.isNotBlank() }
+        ?: keystoreProperties.getProperty(propName)?.takeIf { it.isNotBlank() }
+
+fun resolveStoreFile(raw: String?): java.io.File? {
+    if (raw.isNullOrBlank()) return null
+    val direct = file(raw)
+    if (direct.isAbsolute || direct.exists()) return direct.takeIf { it.exists() }
+    // key.properties storeFile is usually relative to android/app/
+    val fromApp = file(raw)
+    if (fromApp.exists()) return fromApp
+    val fromAndroid = rootProject.file(raw)
+    if (fromAndroid.exists()) return fromAndroid
+    return null
+}
+
+val releaseStoreRaw =
+    envOrProp("ANDROID_KEYSTORE_PATH", "storeFile")
+        ?: listOf("upload.keystore", "upload-ci.keystore", "release.keystore")
+            .firstOrNull { file(it).exists() }
+val releaseStoreFile = resolveStoreFile(releaseStoreRaw)
+val releaseStorePassword = envOrProp("ANDROID_KEYSTORE_PASSWORD", "storePassword")
+val releaseKeyAlias = envOrProp("ANDROID_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = envOrProp("ANDROID_KEY_PASSWORD", "keyPassword")
+val releaseSigningConfigured =
+    releaseStoreFile != null &&
+        !releaseStorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
 
 android {
     namespace = "com.ekddigital.connect.ekd_connect_mobile"
@@ -15,25 +53,41 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.ekddigital.connect.ekd_connect_mobile"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            if (releaseSigningConfigured) {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
+        getByName("debug") {
+            enableV1Signing = true
+            enableV2Signing = true
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Prefer upload/release keystore (CI secrets or key.properties).
+            // Fall back to debug keystore so local/CI sideload APKs still install,
+            // but always require v1+v2 signing (AGP 9 defaults can omit v1).
+            signingConfig =
+                if (releaseSigningConfigured) {
+                    signingConfigs.getByName("release")
+                } else {
+                    signingConfigs.getByName("debug")
+                }
         }
     }
 }
