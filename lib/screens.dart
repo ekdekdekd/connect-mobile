@@ -1,8 +1,57 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'api_client.dart';
 import 'theme.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<Meeting> meetings = [];
+  String? error;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final items = await api.listMeetings();
+      if (mounted) setState(() => meetings = items);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          meetings = [];
+          error = 'API offline — use Join with mtg_demo when server is up.';
+        });
+      }
+    }
+  }
+
+  Future<void> _newMeeting() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final mt = await api.createMeeting('Instant meeting');
+      activeJoin = JoinContext(meetingId: mt.id, displayName: 'Host');
+      if (!mounted) return;
+      Navigator.pushNamed(context, '/prejoin');
+    } catch (e) {
+      setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -43,10 +92,14 @@ class HomeScreen extends StatelessWidget {
                   color: EkdColors.charcoal.withValues(alpha: 0.8),
                 ),
           ),
+          if (error != null) ...[
+            const SizedBox(height: 12),
+            Text(error!, style: const TextStyle(color: EkdColors.maroon)),
+          ],
           const SizedBox(height: 24),
           FilledButton(
-            onPressed: () => Navigator.pushNamed(context, '/prejoin'),
-            child: const Text('New meeting'),
+            onPressed: busy ? null : _newMeeting,
+            child: Text(busy ? 'Creating…' : 'New meeting'),
           ),
           const SizedBox(height: 12),
           OutlinedButton(
@@ -66,14 +119,20 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 28),
           Text('Upcoming', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          const _UpcomingTile(
-            title: 'Sunday leadership huddle',
-            when: 'Today · 19:00 local',
-          ),
-          const _UpcomingTile(
-            title: 'AV rehearsal',
-            when: 'Tomorrow · 10:30 local',
-          ),
+          if (meetings.isEmpty)
+            const _UpcomingTile(
+              title: 'Sunday leadership huddle',
+              when: 'mtg_demo',
+              meetingId: 'mtg_demo',
+            )
+          else
+            ...meetings.map(
+              (m) => _UpcomingTile(
+                title: m.title,
+                when: '${m.status} · ${m.id}',
+                meetingId: m.id,
+              ),
+            ),
         ],
       ),
     );
@@ -81,9 +140,14 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _UpcomingTile extends StatelessWidget {
-  const _UpcomingTile({required this.title, required this.when});
+  const _UpcomingTile({
+    required this.title,
+    required this.when,
+    required this.meetingId,
+  });
   final String title;
   final String when;
+  final String meetingId;
 
   @override
   Widget build(BuildContext context) {
@@ -92,15 +156,51 @@ class _UpcomingTile extends StatelessWidget {
       title: Text(title),
       subtitle: Text(when),
       trailing: TextButton(
-        onPressed: () => Navigator.pushNamed(context, '/prejoin'),
+        onPressed: () {
+          activeJoin = JoinContext(meetingId: meetingId, displayName: 'Guest');
+          Navigator.pushNamed(context, '/prejoin');
+        },
         child: const Text('Open'),
       ),
     );
   }
 }
 
-class AuthScreen extends StatelessWidget {
+class AuthScreen extends StatefulWidget {
   const AuthScreen({super.key});
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  final email = TextEditingController();
+  final password = TextEditingController();
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    email.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await api.createSession(email.text.trim(), password.text);
+      if (!mounted) return;
+      Navigator.pop(context);
+    } catch (e) {
+      setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -112,22 +212,28 @@ class AuthScreen extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'Guests can still join by link without an account (MTG-002).',
+              'Guests can still join by link without an account (MTG-002). Dev sessions issue real bearer tokens.',
             ),
             const SizedBox(height: 16),
-            const TextField(
-              decoration: InputDecoration(labelText: 'Email'),
+            TextField(
+              controller: email,
+              decoration: const InputDecoration(labelText: 'Email'),
               keyboardType: TextInputType.emailAddress,
             ),
             const SizedBox(height: 12),
-            const TextField(
-              decoration: InputDecoration(labelText: 'Password'),
+            TextField(
+              controller: password,
+              decoration: const InputDecoration(labelText: 'Password'),
               obscureText: true,
             ),
+            if (error != null) ...[
+              const SizedBox(height: 12),
+              Text(error!, style: const TextStyle(color: EkdColors.maroon)),
+            ],
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Continue (stub)'),
+              onPressed: busy ? null : _signIn,
+              child: Text(busy ? 'Signing in…' : 'Sign in'),
             ),
           ],
         ),
@@ -136,8 +242,23 @@ class AuthScreen extends StatelessWidget {
   }
 }
 
-class JoinScreen extends StatelessWidget {
+class JoinScreen extends StatefulWidget {
   const JoinScreen({super.key});
+
+  @override
+  State<JoinScreen> createState() => _JoinScreenState();
+}
+
+class _JoinScreenState extends State<JoinScreen> {
+  final meeting = TextEditingController(text: 'mtg_demo');
+  final passcode = TextEditingController();
+
+  @override
+  void dispose() {
+    meeting.dispose();
+    passcode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -150,17 +271,26 @@ class JoinScreen extends StatelessWidget {
           children: [
             const Text('Paste a meeting link or ID. Passcode optional (MTG-012).'),
             const SizedBox(height: 16),
-            const TextField(
-              decoration: InputDecoration(labelText: 'Meeting link or ID'),
+            TextField(
+              controller: meeting,
+              decoration: const InputDecoration(labelText: 'Meeting link or ID'),
             ),
             const SizedBox(height: 12),
-            const TextField(
-              decoration: InputDecoration(labelText: 'Passcode (optional)'),
+            TextField(
+              controller: passcode,
+              decoration: const InputDecoration(labelText: 'Passcode (optional)'),
               obscureText: true,
             ),
             const SizedBox(height: 20),
             FilledButton(
-              onPressed: () => Navigator.pushNamed(context, '/prejoin'),
+              onPressed: () {
+                activeJoin = JoinContext(
+                  meetingId: parseMeetingId(meeting.text),
+                  displayName: 'Guest',
+                  passcode: passcode.text.isEmpty ? null : passcode.text,
+                );
+                Navigator.pushNamed(context, '/prejoin');
+              },
               child: const Text('Continue to pre-join'),
             ),
           ],
@@ -182,13 +312,9 @@ class ScheduleScreen extends StatelessWidget {
         children: [
           const Text('Title, time zone, duration (MTG-011).'),
           const SizedBox(height: 16),
-          const TextField(
-            decoration: InputDecoration(labelText: 'Title'),
-          ),
+          const TextField(decoration: InputDecoration(labelText: 'Title')),
           const SizedBox(height: 12),
-          const TextField(
-            decoration: InputDecoration(labelText: 'Start (local)'),
-          ),
+          const TextField(decoration: InputDecoration(labelText: 'Start (local)')),
           const SizedBox(height: 12),
           const TextField(
             decoration: InputDecoration(labelText: 'Duration (minutes)'),
@@ -205,8 +331,64 @@ class ScheduleScreen extends StatelessWidget {
   }
 }
 
-class PrejoinScreen extends StatelessWidget {
+class PrejoinScreen extends StatefulWidget {
   const PrejoinScreen({super.key});
+
+  @override
+  State<PrejoinScreen> createState() => _PrejoinScreenState();
+}
+
+class _PrejoinScreenState extends State<PrejoinScreen> {
+  late final TextEditingController name;
+  bool busy = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    name = TextEditingController(text: activeJoin?.displayName ?? 'Guest');
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _join() async {
+    final ctx = activeJoin ??
+        JoinContext(meetingId: 'mtg_demo', displayName: name.text.trim());
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final res = await api.joinMeeting(
+        ctx.meetingId,
+        name.text.trim(),
+        passcode: ctx.passcode,
+      );
+      activeJoin = JoinContext(
+        meetingId: ctx.meetingId,
+        displayName: name.text.trim(),
+        participantId: res.participantId,
+        passcode: ctx.passcode,
+        roomToken: res.roomToken,
+        mediaMode: res.media.mode,
+        mediaUrl: res.media.url,
+      );
+      if (!mounted) return;
+      if (res.state == 'admitted') {
+        Navigator.pushNamed(context, '/room');
+      } else {
+        Navigator.pushNamed(context, '/lobby');
+      }
+    } catch (e) {
+      setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -215,6 +397,8 @@ class PrejoinScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          Text('Meeting: ${activeJoin?.meetingId ?? 'mtg_demo'}'),
+          const SizedBox(height: 12),
           Container(
             height: 180,
             alignment: Alignment.center,
@@ -228,8 +412,9 @@ class PrejoinScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          const TextField(
-            decoration: InputDecoration(labelText: 'Display name'),
+          TextField(
+            controller: name,
+            decoration: const InputDecoration(labelText: 'Display name'),
           ),
           const SizedBox(height: 12),
           const Text('Mic level'),
@@ -243,10 +428,14 @@ class PrejoinScreen extends StatelessWidget {
               backgroundColor: Color(0x331F1C18),
             ),
           ),
+          if (error != null) ...[
+            const SizedBox(height: 12),
+            Text(error!, style: const TextStyle(color: EkdColors.maroon)),
+          ],
           const SizedBox(height: 20),
           FilledButton(
-            onPressed: () => Navigator.pushNamed(context, '/lobby'),
-            child: const Text('Join'),
+            onPressed: busy ? null : _join,
+            child: Text(busy ? 'Joining…' : 'Join'),
           ),
         ],
       ),
@@ -254,8 +443,68 @@ class PrejoinScreen extends StatelessWidget {
   }
 }
 
-class LobbyScreen extends StatelessWidget {
+class LobbyScreen extends StatefulWidget {
   const LobbyScreen({super.key});
+
+  @override
+  State<LobbyScreen> createState() => _LobbyScreenState();
+}
+
+class _LobbyScreenState extends State<LobbyScreen> {
+  Timer? timer;
+  int waiting = 0;
+  String? error;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 2), (_) => _poll());
+    _poll();
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _poll() async {
+    final ctx = activeJoin;
+    if (ctx == null || ctx.participantId.isEmpty) return;
+    try {
+      final st = await api.lobbyStatus(ctx.meetingId, ctx.participantId);
+      if (!mounted) return;
+      setState(() => waiting = st['waiting_count'] as int? ?? 0);
+      if (st['state'] == 'admitted') {
+        ctx.roomToken = st['room_token'] as String?;
+        final media = st['media'] as Map<String, dynamic>?;
+        ctx.mediaMode = media?['mode'] as String?;
+        ctx.mediaUrl = media?['url'] as String?;
+        timer?.cancel();
+        Navigator.pushNamed(context, '/room');
+      }
+    } catch (e) {
+      if (mounted) setState(() => error = e.toString());
+    }
+  }
+
+  Future<void> _admit() async {
+    final ctx = activeJoin;
+    if (ctx == null) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await api.admitLobby(ctx.meetingId);
+      await _poll();
+    } catch (e) {
+      setState(() => error = e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -269,10 +518,13 @@ class LobbyScreen extends StatelessWidget {
             const Text('Waiting room default for guests (MTG-014).'),
             const SizedBox(height: 16),
             const Text('Please wait — the host will let you in.'),
+            Text('Waiting: $waiting'),
+            if (error != null)
+              Text(error!, style: const TextStyle(color: EkdColors.maroon)),
             const Spacer(),
             FilledButton(
-              onPressed: () => Navigator.pushNamed(context, '/room'),
-              child: const Text('Enter room (dev)'),
+              onPressed: busy ? null : _admit,
+              child: Text(busy ? 'Admitting…' : 'Admit all (host / dev)'),
             ),
           ],
         ),
@@ -295,6 +547,8 @@ class _RoomScreenState extends State<RoomScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final mode = activeJoin?.mediaMode ?? '—';
+    final meetingId = activeJoin?.meetingId ?? '—';
     return Scaffold(
       backgroundColor: EkdColors.roomBg,
       body: SafeArea(
@@ -304,19 +558,19 @@ class _RoomScreenState extends State<RoomScreen> {
               width: double.infinity,
               color: EkdColors.roomSurface,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: const Row(
+              child: Row(
                 children: [
-                  Text(
+                  const Text(
                     'EKD Connect',
                     style: TextStyle(
                       color: EkdColors.ivory,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  Spacer(),
+                  const Spacer(),
                   Text(
-                    'Connection: Good',
-                    style: TextStyle(color: EkdColors.lightGold, fontSize: 12),
+                    'LiveKit: $mode',
+                    style: const TextStyle(color: EkdColors.lightGold, fontSize: 12),
                   ),
                 ],
               ),
@@ -331,10 +585,10 @@ class _RoomScreenState extends State<RoomScreen> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: EkdColors.gold, width: 2),
                   ),
-                  child: const Column(
+                  child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
+                      const Text(
                         'Active speaker',
                         style: TextStyle(
                           color: EkdColors.ivory,
@@ -342,11 +596,13 @@ class _RoomScreenState extends State<RoomScreen> {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      SizedBox(height: 8),
+                      const SizedBox(height: 8),
                       Text(
-                        'Mobile core shell (MTG-345). Recording not offered on phone in R1 (MTG-361).',
+                        mode == 'live'
+                            ? 'Room token ready — attach livekit_client (MSC-035 #2).'
+                            : 'Placeholder token. Meeting $meetingId. Recording not on phone (MTG-361).',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: EkdColors.ivory),
+                        style: const TextStyle(color: EkdColors.ivory),
                       ),
                     ],
                   ),
@@ -378,11 +634,14 @@ class _RoomScreenState extends State<RoomScreen> {
                   _RoomChip(
                     label: 'Leave',
                     danger: true,
-                    onTap: () => Navigator.pushNamedAndRemoveUntil(
-                      context,
-                      '/after',
-                      (route) => route.isFirst,
-                    ),
+                    onTap: () {
+                      activeJoin = null;
+                      Navigator.pushNamedAndRemoveUntil(
+                        context,
+                        '/after',
+                        (route) => route.isFirst,
+                      );
+                    },
                   ),
                 ],
               ),
@@ -468,6 +727,12 @@ class SettingsScreen extends StatelessWidget {
             onChanged: (_) {},
           ),
           const ListTile(
+            title: Text('LiveKit Flutter SDK'),
+            subtitle: Text(
+              'MTG-343 / MSC-035 — pin livekit_client after credentials (see web docs/proofs)',
+            ),
+          ),
+          const ListTile(
             title: Text('Notifications'),
             subtitle: Text('Push stubs — APNs/FCM later (MTG-351)'),
           ),
@@ -480,4 +745,3 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 }
-

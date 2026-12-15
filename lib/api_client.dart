@@ -1,0 +1,218 @@
+/// Typed API client (MTG-370). Keep aligned with ekd-connect-web/clients/dart.
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+
+class ApiException implements Exception {
+  ApiException(this.status, this.code, this.title, [this.detail]);
+  final int status;
+  final String code;
+  final String title;
+  final String? detail;
+
+  @override
+  String toString() => 'ApiException($status $code: ${detail ?? title})';
+}
+
+class Meeting {
+  Meeting({
+    required this.id,
+    required this.title,
+    required this.status,
+    required this.joinUrl,
+    required this.lobbyEnabled,
+  });
+  final String id;
+  final String title;
+  final String status;
+  final String joinUrl;
+  final bool lobbyEnabled;
+
+  factory Meeting.fromJson(Map<String, dynamic> j) => Meeting(
+        id: j['id'] as String,
+        title: j['title'] as String? ?? '',
+        status: j['status'] as String? ?? '',
+        joinUrl: j['join_url'] as String? ?? '',
+        lobbyEnabled: j['lobby_enabled'] as bool? ?? true,
+      );
+}
+
+class MediaInfo {
+  MediaInfo({required this.provider, required this.url, required this.mode});
+  final String provider;
+  final String url;
+  final String mode;
+
+  factory MediaInfo.fromJson(Map<String, dynamic>? j) => MediaInfo(
+        provider: j?['provider'] as String? ?? 'livekit',
+        url: j?['url'] as String? ?? '',
+        mode: j?['mode'] as String? ?? 'placeholder',
+      );
+}
+
+class JoinResponse {
+  JoinResponse({
+    required this.state,
+    required this.participantId,
+    required this.meeting,
+    this.roomToken,
+    required this.media,
+  });
+  final String state;
+  final String participantId;
+  final Meeting meeting;
+  final String? roomToken;
+  final MediaInfo media;
+
+  factory JoinResponse.fromJson(Map<String, dynamic> j) => JoinResponse(
+        state: j['state'] as String,
+        participantId: j['participant_id'] as String,
+        meeting: Meeting.fromJson(j['meeting'] as Map<String, dynamic>),
+        roomToken: j['room_token'] as String?,
+        media: MediaInfo.fromJson(j['media'] as Map<String, dynamic>?),
+      );
+}
+
+class JoinContext {
+  JoinContext({
+    required this.meetingId,
+    required this.displayName,
+    this.participantId = '',
+    this.passcode,
+    this.roomToken,
+    this.mediaMode,
+    this.mediaUrl,
+  });
+  String meetingId;
+  String displayName;
+  String participantId;
+  String? passcode;
+  String? roomToken;
+  String? mediaMode;
+  String? mediaUrl;
+}
+
+/// Process-wide join context for the IA flow (no secure storage yet).
+JoinContext? activeJoin;
+String? accessToken;
+
+class EkdConnectClient {
+  EkdConnectClient({this.baseUrl = 'http://127.0.0.1:8080/v1'});
+  final String baseUrl;
+
+  Future<Map<String, dynamic>?> _request(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Map<String, String>? headers,
+  }) async {
+    final uri = Uri.parse('$baseUrl$path');
+    final h = <String, String>{
+      if (body != null) 'Content-Type': 'application/json',
+      ...?headers,
+    };
+    if (accessToken != null && accessToken!.isNotEmpty) {
+      h['Authorization'] = 'Bearer $accessToken';
+    }
+    late http.Response res;
+    final encoded = body == null ? null : jsonEncode(body);
+    switch (method) {
+      case 'GET':
+        res = await http.get(uri, headers: h);
+      case 'POST':
+        res = await http.post(uri, headers: h, body: encoded);
+      case 'DELETE':
+        res = await http.delete(uri, headers: h);
+      default:
+        throw ArgumentError(method);
+    }
+    if (res.statusCode == 204) return null;
+    final data = res.body.isEmpty ? null : jsonDecode(res.body);
+    if (res.statusCode >= 400) {
+      final m = data is Map<String, dynamic> ? data : <String, dynamic>{};
+      throw ApiException(
+        res.statusCode,
+        m['code'] as String? ?? 'EKDC-HTTP',
+        m['title'] as String? ?? res.reasonPhrase ?? 'Error',
+        m['detail'] as String?,
+      );
+    }
+    return data as Map<String, dynamic>?;
+  }
+
+  Future<void> createSession(String email, String password) async {
+    final data = await _request('POST', '/sessions', body: {
+      'email': email,
+      'password': password,
+    });
+    accessToken = data!['access_token'] as String?;
+  }
+
+  Future<List<Meeting>> listMeetings() async {
+    final data = await _request('GET', '/meetings');
+    final items = (data!['items'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+    return items.map(Meeting.fromJson).toList();
+  }
+
+  Future<Meeting> createMeeting(String title) async {
+    final data = await _request(
+      'POST',
+      '/meetings',
+      body: {'title': title, 'kind': 'instant', 'lobby_enabled': true},
+      headers: {
+        'Idempotency-Key': DateTime.now().microsecondsSinceEpoch.toString(),
+      },
+    );
+    return Meeting.fromJson(data!);
+  }
+
+  Future<JoinResponse> joinMeeting(
+    String meetingId,
+    String displayName, {
+    String? passcode,
+  }) async {
+    final data = await _request(
+      'POST',
+      '/meetings/${Uri.encodeComponent(meetingId)}/join',
+      body: {
+        'display_name': displayName,
+        if (passcode != null) 'passcode': passcode,
+      },
+    );
+    return JoinResponse.fromJson(data!);
+  }
+
+  Future<Map<String, dynamic>> lobbyStatus(
+    String meetingId,
+    String participantId,
+  ) async {
+    final q = Uri.encodeQueryComponent(participantId);
+    final data = await _request(
+      'GET',
+      '/meetings/${Uri.encodeComponent(meetingId)}/lobby?participant_id=$q',
+    );
+    return data!;
+  }
+
+  Future<void> admitLobby(String meetingId) async {
+    await _request(
+      'POST',
+      '/meetings/${Uri.encodeComponent(meetingId)}/lobby/admit',
+    );
+  }
+}
+
+final api = EkdConnectClient();
+
+String parseMeetingId(String input) {
+  final trimmed = input.trim();
+  if (trimmed.isEmpty) return 'mtg_demo';
+  final uri = Uri.tryParse(trimmed);
+  if (uri != null && uri.hasScheme) {
+    final q = uri.queryParameters['meeting'];
+    if (q != null && q.isNotEmpty) return q;
+    if (uri.pathSegments.isNotEmpty) return uri.pathSegments.last;
+  }
+  final match = RegExp(r'mtg_[\w-]+', caseSensitive: false).firstMatch(trimmed);
+  return match?.group(0) ?? trimmed;
+}
