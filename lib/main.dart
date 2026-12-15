@@ -1,5 +1,6 @@
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:material_ui/material_ui.dart';
+// material_ui re-exports GlobalMaterialLocalizations; keep Flutter's delegate.
+import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
 import 'l10n.dart';
 import 'room/room_screen.dart';
 import 'screens.dart';

@@ -172,6 +172,18 @@ class L10n {
     'home.upcoming': '即将开始',
     'home.emptyMeetings': '暂无即将开始的会议。请用链接加入或开始新会议。',
     'common.open': '打开',
+    'update.settingsTitle': '应用更新',
+    'update.checkNow': '检查更新',
+    'update.checking': '正在检查更新…',
+    'update.availableTitle': '有可用更新 {version}',
+    'update.availableBody':
+        'GitHub Releases 上有更新的 Android 构建。点立即更新下载 APK，然后打开安装（如提示请允许安装未知应用）。可选择稍后更新——不会强制。',
+    'update.download': '立即更新',
+    'update.now': '立即更新',
+    'update.later': '稍后更新',
+    'update.upToDate': '已是最新版本',
+    'update.failed': '无法检查更新',
+    'update.currentVersion': '已安装版本 {version}',
   };
 
   static const _ar = <String, String>{
@@ -209,8 +221,48 @@ class L10n {
     'home.emptyMeetings':
         'لا توجد اجتماعات قادمة بعد. انضم برابط أو ابدأ اجتماعًا جديدًا.',
     'common.open': 'فتح',
+    'update.settingsTitle': 'تحديثات التطبيق',
+    'update.checkNow': 'التحقق من التحديثات',
+    'update.checking': 'جارٍ التحقق…',
+    'update.availableTitle': 'يتوفر التحديث {version}',
+    'update.availableBody':
+        'هناك بناء أندرويد أحدث على GitHub Releases. حدّث الآن لتنزيل APK ثم افتحه للتثبيت. يمكنك اختيار لاحقًا — لن يُفرض التحديث.',
+    'update.download': 'حدّث الآن',
+    'update.now': 'حدّث الآن',
+    'update.later': 'لاحقًا',
+    'update.upToDate': 'أنت على أحدث إصدار',
+    'update.failed': 'تعذّر التحقق من التحديثات',
+    'update.currentVersion': 'الإصدار المثبت {version}',
   };
 
   String t(String key) {
     final table = switch (locale) {
-      AppLocale.en =
+      AppLocale.en => _en,
+      AppLocale.fr => {..._en, ..._fr},
+      AppLocale.zh => {..._en, ..._zh},
+      AppLocale.ar => {..._en, ..._ar},
+    };
+    return table[key] ?? _en[key] ?? key;
+  }
+}
+
+class LocaleController extends ChangeNotifier {
+  LocaleController();
+
+  AppLocale _locale = AppLocale.en;
+  AppLocale get locale => _locale;
+  L10n get l10n => L10n(_locale);
+
+  Future<void> load() async {
+    // Session-only for now (pub.dev unreachable for shared_preferences in this environment).
+    notifyListeners();
+  }
+
+  Future<void> setLocale(AppLocale next) async {
+    _locale = next;
+    notifyListeners();
+  }
+}
+
+/// App-wide locale controller (loaded in main).
+final localeController = LocaleController();
