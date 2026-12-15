@@ -30,6 +30,10 @@ flutter build apk --release
 
 Prerelease builds are published on [GitHub Releases](https://github.com/ekdekdekd/connect-mobile/releases). On Android: enable **Install unknown apps** for your browser/file manager, download the `.apk`, open it, and install. The package id is `com.ekddigital.connect.ekd_connect_mobile`.
 
+### In-app update (sideload)
+
+The app checks GitHub Releases for a newer APK and can prompt + open the download. Play Store in-app updates are not wired yet (see `docs/signing.md`). Keep `kAppVersionName` in `lib/app_update.dart` aligned with `pubspec.yaml`.
+
 ## Identity
 
 `ekdekdekd/connect-mobile` · always `gsu ekdekdekd` before commit/push.

@@ -1,6 +1,18 @@
-# Mobile signing secrets
+# Mobile signing & updates
 
 Repository: `ekdekdekd/connect-mobile`
+
+## In-app updates (current)
+
+**Play Store is not used yet.** Sideloaded Android builds:
+
+1. On launch (delayed) and from **Settings → Check for updates**, the app calls GitHub Releases (`/releases/latest`).
+2. If a newer `.apk` asset exists, it prompts and opens the download URL in the browser/file handler.
+3. The user installs with **Install unknown apps** enabled for that source.
+
+When Play publishing starts: use Play’s in-app update API for store builds; keep the GitHub check for internal/sideload channels. Sync `lib/app_update.dart` `kAppVersionName` with `pubspec.yaml` `version:`.
+
+## Secrets (names only)
 
 | Secret | Required | Purpose |
 | --- | --- | --- |

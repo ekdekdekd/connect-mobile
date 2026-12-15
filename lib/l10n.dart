@@ -68,6 +68,17 @@ class L10n {
     'home.emptyMeetings':
         'No upcoming meetings yet. Join with a link or start a new meeting.',
     'common.open': 'Open',
+    'update.settingsTitle': 'App updates',
+    'update.checkNow': 'Check for updates',
+    'update.checking': 'Checking for updates…',
+    'update.availableTitle': 'Update {version} available',
+    'update.availableBody':
+        'A newer Android build is on GitHub Releases. Download the APK, then open it to install (allow Install unknown apps if prompted). Play Store in-app updates are not used yet.',
+    'update.download': 'Download APK',
+    'update.later': 'Later',
+    'update.upToDate': 'You’re up to date',
+    'update.failed': 'Could not check for updates',
+    'update.currentVersion': 'Installed version {version}',
   };
 
   static const _fr = <String, String>{

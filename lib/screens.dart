@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'api_client.dart';
+import 'app_update.dart';
 import 'brand.dart';
 import 'l10n.dart';
 import 'theme.dart';
@@ -22,6 +23,11 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _load();
+    // Sideload path: GitHub Releases APK check (not Play in-app updates).
+    Future<void>.delayed(const Duration(seconds: 4), () {
+      if (!mounted) return;
+      unawaited(maybePromptGithubUpdate(context));
+    });
   }
 
   Future<void> _load() async {
@@ -391,6 +397,7 @@ class PrejoinScreen extends StatefulWidget {
 
 class _PrejoinScreenState extends State<PrejoinScreen> {
   late final TextEditingController name;
+  late final TextEditingController passcode;
   bool busy = false;
   String? error;
 
@@ -398,11 +405,13 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
   void initState() {
     super.initState();
     name = TextEditingController(text: activeJoin?.displayName ?? 'Guest');
+    passcode = TextEditingController(text: activeJoin?.passcode ?? '');
   }
 
   @override
   void dispose() {
     name.dispose();
+    passcode.dispose();
     super.dispose();
   }
 
@@ -417,16 +426,17 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
       error = null;
     });
     try {
+      final pwd = passcode.text.trim().isEmpty ? null : passcode.text.trim();
       final res = await api.joinMeeting(
         ctx.meetingId,
         name.text.trim(),
-        passcode: ctx.passcode,
+        passcode: pwd,
       );
       activeJoin = JoinContext(
         meetingId: ctx.meetingId,
         displayName: name.text.trim(),
         participantId: res.participantId,
-        passcode: ctx.passcode,
+        passcode: pwd,
         roomToken: res.roomToken,
         mediaMode: res.media.mode,
         mediaUrl: res.media.url,
@@ -438,7 +448,9 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
         Navigator.pushNamed(context, '/lobby');
       }
     } catch (e) {
-      setState(() => error = e.toString());
+      setState(() {
+        error = e is ApiException ? e.userMessage : e.toString();
+      });
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -473,6 +485,15 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
           TextField(
             controller: name,
             decoration: const InputDecoration(labelText: 'Display name'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: passcode,
+            decoration: const InputDecoration(
+              labelText: 'Meeting passcode',
+              hintText: 'From the invitation link or host',
+            ),
+            obscureText: true,
           ),
           const SizedBox(height: 12),
           const Text('Mic level'),
@@ -818,6 +839,20 @@ class SettingsScreen extends StatelessWidget {
               const ListTile(
                 title: Text('Account deletion'),
                 subtitle: Text('Request deletion of your EKD Connect account'),
+              ),
+              const Divider(),
+              ListTile(
+                title: Text(t.t('update.settingsTitle')),
+                subtitle: Text(
+                  t.t('update.currentVersion').replaceAll('{version}', kAppVersionName),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: FilledButton(
+                  onPressed: () => unawaited(checkUpdatesManual(context)),
+                  child: Text(t.t('update.checkNow')),
+                ),
               ),
             ],
           ),
