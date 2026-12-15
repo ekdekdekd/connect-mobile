@@ -1,7 +1,7 @@
 name: ekd_connect_mobile
 description: EKD Connect — Flutter client for iOS and Android (PRD v0.6).
 publish_to: "none"
-version: 0.1.6+8
+version: 0.1.7+9
 
 environment:
   sdk: ">=3.12.0 <4.0.0"

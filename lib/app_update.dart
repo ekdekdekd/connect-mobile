@@ -9,7 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'l10n.dart';
 
 /// Keep in sync with `pubspec.yaml` `version:` (name before `+build`).
-const String kAppVersionName = '0.1.6';
+const String kAppVersionName = '0.1.7';
 
 const String _releasesApi =
     'https://api.github.com/repos/ekdekdekd/connect-mobile/releases?per_page=15';
