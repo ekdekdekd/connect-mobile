@@ -1,6 +1,7 @@
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'l10n.dart';
+import 'room/room_screen.dart';
 import 'screens.dart';
 import 'theme.dart';
 

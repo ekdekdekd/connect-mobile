@@ -12,7 +12,15 @@ See parent `../TRACKING.md`.
 - Join passcode parity: prejoin passcode field + `ApiException.userMessage` for `EKDC-MEET-019`
 - Join parses canonical `/j/{meetingId}?pwd=` PMI links; personal-room + claim-host API helpers
 - **Sideload auto-update prompt:** GitHub Releases APK check on launch + Settings (Play in-app updates not used yet; see `docs/signing.md`)
+- **LiveKit room parity:** `livekit_client` + `lib/room/{live_session,room_screen,protocol}` — mute/camera/hand/chat/remote video when API `media.mode=live`; Android/iOS mic+camera permissions
+
+## Meeting capability matrix
+
+| Join | Mute | Cam | Remote A/V | Chat |
+| --- | --- | --- | --- | --- |
+| done | done | done | done (needs LIVEKIT_*) | done |
 
 ## Next
+- Screen share + reactions parity with web (`flutter pub get` required; Flutter SDK must be on PATH)
 - Full Personal Room settings screen (API ready in connect-web)
 - When publishing to Play: add Play in-app updates for store builds
