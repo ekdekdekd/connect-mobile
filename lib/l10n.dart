@@ -1,0 +1,216 @@
+import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+enum AppLocale { en, fr, zh, ar }
+
+const _prefsKey = 'ekd-connect.locale';
+
+extension AppLocaleX on AppLocale {
+  String get code => name;
+  String get label => switch (this) {
+        AppLocale.en => 'English',
+        AppLocale.fr => 'Français',
+        AppLocale.zh => '中文',
+        AppLocale.ar => 'العربية',
+      };
+  bool get isRtl => this == AppLocale.ar;
+  Locale get flutterLocale => switch (this) {
+        AppLocale.en => const Locale('en'),
+        AppLocale.fr => const Locale('fr'),
+        AppLocale.zh => const Locale('zh'),
+        AppLocale.ar => const Locale('ar'),
+      };
+}
+
+AppLocale localeFromCode(String? code) {
+  return switch (code) {
+    'fr' => AppLocale.fr,
+    'zh' => AppLocale.zh,
+    'ar' => AppLocale.ar,
+    _ => AppLocale.en,
+  };
+}
+
+class L10n {
+  L10n(this.locale);
+  final AppLocale locale;
+
+  static const _en = <String, String>{
+    'brand.product': 'EKD Connect',
+    'brand.tagline': 'Where everyone has a place.',
+    'nav.home': 'Home',
+    'nav.join': 'Join',
+    'nav.schedule': 'Schedule',
+    'nav.settings': 'Settings',
+    'nav.signIn': 'Sign in',
+    'nav.signOut': 'Sign out',
+    'auth.title': 'Sign in',
+    'auth.lead':
+        'Guests can join by link without an account. Sign in to host and manage meetings.',
+    'auth.email': 'Email',
+    'auth.password': 'Password',
+    'auth.submit': 'Sign in',
+    'auth.submitting': 'Signing in…',
+    'auth.joinGuest': 'Join as guest',
+    'join.title': 'Join',
+    'join.meeting': 'Meeting link or ID',
+    'join.passcode': 'Passcode (optional)',
+    'join.continue': 'Continue',
+    'join.needMeeting': 'Enter a meeting link or ID.',
+    'settings.title': 'Settings',
+    'settings.language': 'Language',
+    'settings.languageHint':
+        'Saved on this device. Arabic uses a right-to-left layout.',
+    'home.newMeeting': 'New meeting',
+    'home.creating': 'Creating…',
+    'home.join': 'Join',
+    'home.schedule': 'Schedule',
+    'home.lead':
+        'Join from your phone without losing the same lobby, controls, and notices as web and desktop.',
+    'home.upcoming': 'Upcoming',
+    'home.emptyMeetings':
+        'No upcoming meetings yet. Join with a link or start a new meeting.',
+    'common.open': 'Open',
+  };
+
+  static const _fr = <String, String>{
+    'nav.home': 'Accueil',
+    'nav.join': 'Rejoindre',
+    'nav.schedule': 'Planifier',
+    'nav.settings': 'Réglages',
+    'nav.signIn': 'Connexion',
+    'nav.signOut': 'Déconnexion',
+    'brand.tagline': 'Chacun a sa place.',
+    'auth.title': 'Connexion',
+    'auth.lead':
+        'Les invités peuvent rejoindre via un lien. Connectez-vous pour animer et gérer.',
+    'auth.email': 'E-mail',
+    'auth.password': 'Mot de passe',
+    'auth.submit': 'Connexion',
+    'auth.submitting': 'Connexion…',
+    'auth.joinGuest': 'Rejoindre en invité',
+    'join.title': 'Rejoindre',
+    'join.meeting': 'Lien ou ID de réunion',
+    'join.passcode': 'Code (facultatif)',
+    'join.continue': 'Continuer',
+    'join.needMeeting': 'Saisissez un lien ou un ID.',
+    'settings.title': 'Réglages',
+    'settings.language': 'Langue',
+    'settings.languageHint':
+        'Enregistré sur cet appareil. L’arabe utilise une mise en page RTL.',
+    'home.newMeeting': 'Nouvelle réunion',
+    'home.creating': 'Création…',
+    'home.join': 'Rejoindre',
+    'home.schedule': 'Planifier',
+    'home.lead':
+        'Rejoignez depuis le téléphone avec le même lobby et les mêmes contrôles que le web et le bureau.',
+    'home.upcoming': 'À venir',
+    'home.emptyMeetings':
+        'Aucune réunion pour l’instant. Rejoignez via un lien ou démarrez-en une.',
+    'common.open': 'Ouvrir',
+  };
+
+  static const _zh = <String, String>{
+    'nav.home': '首页',
+    'nav.join': '加入',
+    'nav.schedule': '日程',
+    'nav.settings': '设置',
+    'nav.signIn': '登录',
+    'nav.signOut': '退出',
+    'brand.tagline': '每个人都有一席之地。',
+    'auth.title': '登录',
+    'auth.lead': '访客可通过链接加入。登录后可主持并管理会议。',
+    'auth.email': '邮箱',
+    'auth.password': '密码',
+    'auth.submit': '登录',
+    'auth.submitting': '正在登录…',
+    'auth.joinGuest': '以访客加入',
+    'join.title': '加入',
+    'join.meeting': '会议链接或 ID',
+    'join.passcode': '密码（可选）',
+    'join.continue': '继续',
+    'join.needMeeting': '请输入会议链接或 ID。',
+    'settings.title': '设置',
+    'settings.language': '语言',
+    'settings.languageHint': '保存在本设备。阿拉伯语使用从右到左布局。',
+    'home.newMeeting': '新会议',
+    'home.creating': '创建中…',
+    'home.join': '加入',
+    'home.schedule': '日程',
+    'home.lead': '在手机上加入会议，保留与网页和桌面相同的大厅与控制。',
+    'home.upcoming': '即将开始',
+    'home.emptyMeetings': '暂无即将开始的会议。请用链接加入或开始新会议。',
+    'common.open': '打开',
+  };
+
+  static const _ar = <String, String>{
+    'nav.home': 'الرئيسية',
+    'nav.join': 'انضمام',
+    'nav.schedule': 'الجدول',
+    'nav.settings': 'الإعدادات',
+    'nav.signIn': 'تسجيل الدخول',
+    'nav.signOut': 'تسجيل الخروج',
+    'brand.tagline': 'لكل شخص مكانه.',
+    'auth.title': 'تسجيل الدخول',
+    'auth.lead':
+        'يمكن للضيوف الانضمام عبر الرابط. سجّل الدخول للاستضافة وإدارة الاجتماعات.',
+    'auth.email': 'البريد الإلكتروني',
+    'auth.password': 'كلمة المرور',
+    'auth.submit': 'تسجيل الدخول',
+    'auth.submitting': 'جارٍ تسجيل الدخول…',
+    'auth.joinGuest': 'انضمام كضيف',
+    'join.title': 'انضمام',
+    'join.meeting': 'رابط الاجتماع أو المعرّف',
+    'join.passcode': 'رمز المرور (اختياري)',
+    'join.continue': 'متابعة',
+    'join.needMeeting': 'أدخل رابط الاجتماع أو المعرّف.',
+    'settings.title': 'الإعدادات',
+    'settings.language': 'اللغة',
+    'settings.languageHint':
+        'يُحفظ على هذا الجهاز. العربية تستخدم تخطيطًا من اليمين إلى اليسار.',
+    'home.newMeeting': 'اجتماع جديد',
+    'home.creating': 'جارٍ الإنشاء…',
+    'home.join': 'انضمام',
+    'home.schedule': 'الجدول',
+    'home.lead':
+        'انضم من هاتفك مع نفس الردهة وعناصر التحكم كما في الويب وسطح المكتب.',
+    'home.upcoming': 'القادمة',
+    'home.emptyMeetings':
+        'لا توجد اجتماعات قادمة بعد. انضم برابط أو ابدأ اجتماعًا جديدًا.',
+    'common.open': 'فتح',
+  };
+
+  String t(String key) {
+    final table = switch (locale) {
+      AppLocale.en => _en,
+      AppLocale.fr => {..._en, ..._fr},
+      AppLocale.zh => {..._en, ..._zh},
+      AppLocale.ar => {..._en, ..._ar},
+    };
+    return table[key] ?? _en[key] ?? key;
+  }
+}
+
+class LocaleController extends ChangeNotifier {
+  LocaleController();
+
+  AppLocale _locale = AppLocale.en;
+  AppLocale get locale => _locale;
+  L10n get l10n => L10n(_locale);
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    _locale = localeFromCode(prefs.getString(_prefsKey));
+    notifyListeners();
+  }
+
+  Future<void> setLocale(AppLocale next) async {
+    _locale = next;
+    notifyListeners();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_prefsKey, next.code);
+  }
+}
+
+/// App-wide locale controller (loaded in main).
+final localeController = LocaleController();

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'api_client.dart';
 import 'brand.dart';
+import 'l10n.dart';
 import 'theme.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -56,81 +57,87 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('EKD Connect', style: TextStyle(fontWeight: FontWeight.w700)),
-            Text(
-              'Where everyone has a place.',
-              style: TextStyle(fontSize: 12, color: EkdColors.charcoal),
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: () => Navigator.pushNamed(context, '/settings'),
-            icon: const Icon(Icons.settings_outlined),
-          ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const EkdBrandMark(size: 64),
-          const SizedBox(height: 12),
-          Text(
-            'Join from your phone without losing the same lobby, controls, and notices as web and desktop.',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: EkdColors.charcoal.withValues(alpha: 0.8),
+    return ListenableBuilder(
+      listenable: localeController,
+      builder: (context, _) {
+        final l10n = localeController.l10n;
+        return Scaffold(
+          appBar: AppBar(
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.t('brand.product'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                  l10n.t('brand.tagline'),
+                  style: const TextStyle(fontSize: 12, color: EkdColors.charcoal),
                 ),
-          ),
-          if (error != null) ...[
-            const SizedBox(height: 12),
-            Text(error!, style: const TextStyle(color: EkdColors.maroon)),
-          ],
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: busy ? null : _newMeeting,
-            child: Text(busy ? 'Creating…' : 'New meeting'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () => Navigator.pushNamed(context, '/join'),
-            child: const Text('Join'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () => Navigator.pushNamed(context, '/schedule'),
-            child: const Text('Schedule'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () => Navigator.pushNamed(context, '/auth'),
-            child: const Text('Sign in'),
-          ),
-          const SizedBox(height: 28),
-          Text('Upcoming', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          if (meetings.isEmpty)
-            Text(
-              'No upcoming meetings yet. Join with a link or start a new meeting.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: EkdColors.charcoal.withValues(alpha: 0.7),
-                  ),
-            )
-          else
-            ...meetings.map(
-              (m) => _UpcomingTile(
-                title: m.title,
-                when: '${m.status} · ${m.id}',
-                meetingId: m.id,
-              ),
+              ],
             ),
-        ],
-      ),
+            actions: [
+              IconButton(
+                tooltip: l10n.t('nav.settings'),
+                onPressed: () => Navigator.pushNamed(context, '/settings'),
+                icon: const Icon(Icons.settings_outlined),
+              ),
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              const EkdBrandMark(size: 64),
+              const SizedBox(height: 12),
+              Text(
+                l10n.t('home.lead'),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      color: EkdColors.charcoal.withValues(alpha: 0.8),
+                    ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(error!, style: const TextStyle(color: EkdColors.maroon)),
+              ],
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: busy ? null : _newMeeting,
+                child: Text(busy ? l10n.t('home.creating') : l10n.t('home.newMeeting')),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => Navigator.pushNamed(context, '/join'),
+                child: Text(l10n.t('home.join')),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => Navigator.pushNamed(context, '/schedule'),
+                child: Text(l10n.t('home.schedule')),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => Navigator.pushNamed(context, '/auth'),
+                child: Text(l10n.t('nav.signIn')),
+              ),
+              const SizedBox(height: 28),
+              Text(l10n.t('home.upcoming'), style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              if (meetings.isEmpty)
+                Text(
+                  l10n.t('home.emptyMeetings'),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: EkdColors.charcoal.withValues(alpha: 0.7),
+                      ),
+                )
+              else
+                ...meetings.map(
+                  (m) => _UpcomingTile(
+                    title: m.title,
+                    when: '${m.status} · ${m.id}',
+                    meetingId: m.id,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -156,7 +163,7 @@ class _UpcomingTile extends StatelessWidget {
           activeJoin = JoinContext(meetingId: meetingId, displayName: 'Guest');
           Navigator.pushNamed(context, '/prejoin');
         },
-        child: const Text('Open'),
+        child: Text(localeController.l10n.t('common.open')),
       ),
     );
   }
@@ -200,47 +207,50 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Sign in')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const EkdBrandMark(size: 48, centered: true),
-          const SizedBox(height: 20),
-          const Text(
-            'Guests can join by link without an account. Sign in to host and manage meetings.',
-            textAlign: TextAlign.center,
+    return ListenableBuilder(
+      listenable: localeController,
+      builder: (context, _) {
+        final t = localeController.l10n;
+        return Scaffold(
+          appBar: AppBar(title: Text(t.t('auth.title'))),
+          body: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              const EkdBrandMark(size: 48, centered: true),
+              const SizedBox(height: 20),
+              Text(t.t('auth.lead'), textAlign: TextAlign.center),
+              const SizedBox(height: 20),
+              TextField(
+                controller: email,
+                decoration: InputDecoration(labelText: t.t('auth.email')),
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: password,
+                decoration: InputDecoration(labelText: t.t('auth.password')),
+                obscureText: true,
+                autofillHints: const [AutofillHints.password],
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(error!, style: const TextStyle(color: EkdColors.maroon)),
+              ],
+              const SizedBox(height: 20),
+              FilledButton(
+                onPressed: busy ? null : _signIn,
+                child: Text(busy ? t.t('auth.submitting') : t.t('auth.submit')),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: () => Navigator.pushReplacementNamed(context, '/join'),
+                child: Text(t.t('auth.joinGuest')),
+              ),
+            ],
           ),
-          const SizedBox(height: 20),
-          TextField(
-            controller: email,
-            decoration: const InputDecoration(labelText: 'Email'),
-            keyboardType: TextInputType.emailAddress,
-            autofillHints: const [AutofillHints.email],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: password,
-            decoration: const InputDecoration(labelText: 'Password'),
-            obscureText: true,
-            autofillHints: const [AutofillHints.password],
-          ),
-          if (error != null) ...[
-            const SizedBox(height: 12),
-            Text(error!, style: const TextStyle(color: EkdColors.maroon)),
-          ],
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: busy ? null : _signIn,
-            child: Text(busy ? 'Signing in…' : 'Sign in'),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton(
-            onPressed: () => Navigator.pushReplacementNamed(context, '/join'),
-            child: const Text('Join as guest'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
@@ -267,7 +277,7 @@ class _JoinScreenState extends State<JoinScreen> {
   void _continue() {
     final id = parseMeetingId(meeting.text);
     if (id.isEmpty) {
-      setState(() => error = 'Enter a meeting link or ID to continue.');
+      setState(() => error = localeController.l10n.t('join.needMeeting'));
       return;
     }
     activeJoin = JoinContext(
@@ -280,30 +290,31 @@ class _JoinScreenState extends State<JoinScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final t = localeController.l10n;
     return Scaffold(
-      appBar: AppBar(title: const Text('Join')),
+      appBar: AppBar(title: Text(t.t('join.title'))),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           const EkdBrandMark(size: 48, centered: true),
           const SizedBox(height: 20),
           Text(
-            'Join a meeting',
+            t.t('join.title'),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Paste a meeting link or ID. Passcode is optional. Guests do not need an account.',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 20),
           TextField(
             controller: meeting,
-            decoration: const InputDecoration(
-              labelText: 'Meeting link or ID',
+            decoration: InputDecoration(
+              labelText: t.t('join.meeting'),
               hintText: 'https://connect.ekddigital.com/join?meeting=…',
             ),
             textInputAction: TextInputAction.next,
@@ -314,7 +325,7 @@ class _JoinScreenState extends State<JoinScreen> {
           const SizedBox(height: 12),
           TextField(
             controller: passcode,
-            decoration: const InputDecoration(labelText: 'Passcode (optional)'),
+            decoration: InputDecoration(labelText: t.t('join.passcode')),
             obscureText: true,
           ),
           if (error != null) ...[
@@ -324,7 +335,7 @@ class _JoinScreenState extends State<JoinScreen> {
           const SizedBox(height: 20),
           FilledButton(
             onPressed: _continue,
-            child: const Text('Continue to pre-join'),
+            child: Text(t.t('join.continue')),
           ),
         ],
       ),
@@ -755,30 +766,55 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        children: [
-          SwitchListTile(
-            title: const Text('Low-data mode'),
-            subtitle: const Text('Prefer audio; keep video small when needed'),
-            value: true,
-            onChanged: (_) {},
+    return ListenableBuilder(
+      listenable: localeController,
+      builder: (context, _) {
+        final t = localeController.l10n;
+        return Scaffold(
+          appBar: AppBar(title: Text(t.t('settings.title'))),
+          body: ListView(
+            children: [
+              ListTile(
+                title: Text(t.t('settings.language')),
+                subtitle: Text(t.t('settings.languageHint')),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: DropdownButtonFormField<AppLocale>(
+                  value: localeController.locale,
+                  decoration: InputDecoration(labelText: t.t('settings.language')),
+                  items: [
+                    for (final loc in AppLocale.values)
+                      DropdownMenuItem(value: loc, child: Text(loc.label)),
+                  ],
+                  onChanged: (next) {
+                    if (next != null) localeController.setLocale(next);
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                title: const Text('Low-data mode'),
+                subtitle: const Text('Prefer audio; keep video small when needed'),
+                value: true,
+                onChanged: (_) {},
+              ),
+              const ListTile(
+                title: Text('Media'),
+                subtitle: Text('Camera and microphone use your device settings'),
+              ),
+              const ListTile(
+                title: Text('Notifications'),
+                subtitle: Text('Meeting reminders and invites'),
+              ),
+              const ListTile(
+                title: Text('Account deletion'),
+                subtitle: Text('Request deletion of your EKD Connect account'),
+              ),
+            ],
           ),
-          const ListTile(
-            title: Text('Media'),
-            subtitle: Text('Camera and microphone use your device settings'),
-          ),
-          const ListTile(
-            title: Text('Notifications'),
-            subtitle: Text('Meeting reminders and invites'),
-          ),
-          const ListTile(
-            title: Text('Account deletion'),
-            subtitle: Text('Request deletion of your EKD Connect account'),
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
