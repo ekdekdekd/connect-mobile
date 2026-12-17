@@ -20,7 +20,7 @@ See parent `../TRACKING.md`.
 | --- | --- | --- | --- | --- |
 | done | done | done | done (needs LIVEKIT_*) | done |
 
-Release: **0.1.7+9** — EKD icons; `jniLibs.useLegacyPackaging` + strip/zipalign/apksigner resign with `--min-sdk-version 21` so v1+v2 verify. Tag `v0.1.7`.
+Release: **0.1.8+10** — restore official 3-person EKD Connect swoosh launcher + in-app mark. Tag `v0.1.8`.
 
 ## Next
 - Screen share + reactions parity with web (`flutter pub get` required; Flutter SDK must be on PATH)
