@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:livekit_client/livekit_client.dart';
 
 import '../api_client.dart';
@@ -113,6 +114,10 @@ class _RoomScreenState extends State<RoomScreen> {
                   _RoomChip(
                     label: 'Chat',
                     onTap: () => setState(() => chatOpen = !chatOpen),
+                  ),
+                  _RoomChip(
+                    label: 'Copy diagnostics',
+                    onTap: s == null ? null : () => _copyDiagnostics(s),
                   ),
                   _RoomChip(
                     label: 'Leave',
@@ -321,6 +326,24 @@ class _RoomScreenState extends State<RoomScreen> {
     final text = chatCtrl.text;
     chatCtrl.clear();
     session?.sendChat(text);
+  }
+
+  Future<void> _copyDiagnostics(LiveSession s) async {
+    try {
+      final report = await s.createMediaDiagnosticsJson();
+      await Clipboard.setData(ClipboardData(text: report));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Network diagnostics copied to clipboard.'),
+        ),
+      );
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not copy network diagnostics: $error')),
+      );
+    }
   }
 
   VideoTrack? _firstVideo(Iterable<dynamic>? pubs) {

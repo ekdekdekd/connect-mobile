@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:livekit_client/livekit_client.dart';
 
+import 'media_diagnostics.dart';
 import 'protocol.dart';
 
 /// LiveKit OSS session for mobile (self-hosted SFU only via API-minted JWT).
@@ -180,6 +183,114 @@ class LiveSession extends ChangeNotifier {
       at: msg.at,
     ));
     notifyListeners();
+  }
+
+  Future<String> createMediaDiagnosticsJson() async {
+    final tracks = <MediaTrackDiagnostic>[];
+    final room = _room;
+    final local = room?.localParticipant;
+
+    for (final publication in local?.audioTrackPublications ?? const []) {
+      final track = publication.track;
+      if (track == null) continue;
+      final stats = await track.getSenderStats();
+      if (stats == null) continue;
+      tracks.add(
+        MediaTrackDiagnostic(
+          direction: 'outbound',
+          kind: 'audio',
+          codec: stats.mimeType,
+          bytes: stats.bytesSent?.toInt() ?? 0,
+          packets: stats.packetsSent?.toInt(),
+          packetsLost: stats.packetsLost?.toInt(),
+          jitterMs: stats.jitter == null
+              ? null
+              : (stats.jitter! * 1000).round(),
+        ),
+      );
+    }
+
+    for (final publication in local?.videoTrackPublications ?? const []) {
+      final track = publication.track;
+      if (track == null) continue;
+      final stats = await track.getSenderStats();
+      for (final stat in stats) {
+        tracks.add(
+          MediaTrackDiagnostic(
+            direction: 'outbound',
+            kind: 'video',
+            codec: stat.mimeType,
+            bytes: stat.bytesSent?.toInt() ?? 0,
+            packets: stat.packetsSent?.toInt(),
+            packetsLost: stat.packetsLost?.toInt(),
+            jitterMs: stat.jitter == null
+                ? null
+                : (stat.jitter! * 1000).round(),
+            frames: stat.framesSent?.toInt(),
+            width: stat.frameWidth?.toInt(),
+            height: stat.frameHeight?.toInt(),
+            framesPerSecond: stat.framesPerSecond?.toInt(),
+          ),
+        );
+      }
+    }
+
+    if (room != null) {
+      for (final participant in room.remoteParticipants.values) {
+        for (final publication in participant.audioTrackPublications) {
+          final track = publication.track;
+          if (track == null) continue;
+          final stats = await track.getReceiverStats();
+          if (stats == null) continue;
+          tracks.add(
+            MediaTrackDiagnostic(
+              direction: 'inbound',
+              kind: 'audio',
+              codec: stats.mimeType,
+              bytes: stats.bytesReceived?.toInt() ?? 0,
+              packets: stats.packetsReceived?.toInt(),
+              packetsLost: stats.packetsLost?.toInt(),
+              jitterMs: stats.jitter == null
+                  ? null
+                  : (stats.jitter! * 1000).round(),
+            ),
+          );
+        }
+
+        for (final publication in participant.videoTrackPublications) {
+          final track = publication.track;
+          if (track == null) continue;
+          final stats = await track.getReceiverStats();
+          if (stats == null) continue;
+          tracks.add(
+            MediaTrackDiagnostic(
+              direction: 'inbound',
+              kind: 'video',
+              codec: stats.mimeType,
+              bytes: stats.bytesReceived?.toInt() ?? 0,
+              packets: stats.packetsReceived?.toInt(),
+              packetsLost: stats.packetsLost?.toInt(),
+              jitterMs: stats.jitter == null
+                  ? null
+                  : (stats.jitter! * 1000).round(),
+              frames: stats.framesDecoded?.toInt(),
+              framesDropped: stats.framesDropped?.toInt(),
+              width: stats.frameWidth?.toInt(),
+              height: stats.frameHeight?.toInt(),
+              framesPerSecond: stats.framesPerSecond?.toInt(),
+            ),
+          );
+        }
+      }
+    }
+
+    final snapshot = createMediaDiagnosticsSnapshot(
+      platform: Platform.operatingSystem,
+      connectionState: room?.connectionState.name ?? 'disconnected',
+      participantCount: room == null ? 0 : room.remoteParticipants.length + 1,
+      tracks: tracks,
+    );
+    return const JsonEncoder.withIndent('  ').convert(snapshot);
   }
 
   Future<void> _publish(RoomWire wire) async {
