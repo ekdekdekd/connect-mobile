@@ -48,9 +48,9 @@ class _HomeScreenState extends State<HomeScreen> {
       String pmi = '';
       try {
         final room = await api.getPersonalRoom();
-        final display = (room['meeting_id_display'] as String?) ?? '';
-        final meeting = room['meeting'] as Map<String, dynamic>?;
-        pmi = display.isNotEmpty ? display : ((meeting?['id'] as String?) ?? '');
+        pmi = room.meetingIdDisplay.isNotEmpty
+            ? room.meetingIdDisplay
+            : room.meetingId;
       } catch (_) {}
       if (mounted) {
         setState(() {
@@ -62,7 +62,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         setState(() {
           meetings = [];
-          error = 'Could not load meetings. Check your connection and try again.';
+          error =
+              'Could not load meetings. Check your connection and try again.';
         });
       }
     }
@@ -168,10 +169,16 @@ class _HomeScreenState extends State<HomeScreen> {
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(l10n.t('brand.product'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(
+                  l10n.t('brand.product'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
                 Text(
                   l10n.t('brand.tagline'),
-                  style: const TextStyle(fontSize: 12, color: EkdColors.charcoal),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: EkdColors.charcoal,
+                  ),
                 ),
               ],
             ),
@@ -191,8 +198,8 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(
                 l10n.t('home.lead'),
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: EkdColors.charcoal.withValues(alpha: 0.8),
-                    ),
+                  color: EkdColors.charcoal.withValues(alpha: 0.8),
+                ),
               ),
               if (error != null) ...[
                 const SizedBox(height: 12),
@@ -201,7 +208,9 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 24),
               FilledButton(
                 onPressed: busy ? null : _openNewMeeting,
-                child: Text(busy ? l10n.t('home.creating') : l10n.t('home.newMeeting')),
+                child: Text(
+                  busy ? l10n.t('home.creating') : l10n.t('home.newMeeting'),
+                ),
               ),
               const SizedBox(height: 12),
               OutlinedButton(
@@ -219,14 +228,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text(l10n.t('nav.signIn')),
               ),
               const SizedBox(height: 28),
-              Text(l10n.t('home.upcoming'), style: Theme.of(context).textTheme.titleLarge),
+              Text(
+                l10n.t('home.upcoming'),
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
               const SizedBox(height: 8),
               if (meetings.isEmpty)
                 Text(
                   l10n.t('home.emptyMeetings'),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: EkdColors.charcoal.withValues(alpha: 0.7),
-                      ),
+                    color: EkdColors.charcoal.withValues(alpha: 0.7),
+                  ),
                 )
               else
                 ...meetings.map(
@@ -346,7 +358,8 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
               const SizedBox(height: 12),
               OutlinedButton(
-                onPressed: () => Navigator.pushReplacementNamed(context, '/join'),
+                onPressed: () =>
+                    Navigator.pushReplacementNamed(context, '/join'),
                 child: Text(t.t('auth.joinGuest')),
               ),
             ],
@@ -408,9 +421,9 @@ class _JoinScreenState extends State<JoinScreen> {
           Text(
             t.t('join.title'),
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           Text(
@@ -440,10 +453,7 @@ class _JoinScreenState extends State<JoinScreen> {
             Text(error!, style: const TextStyle(color: EkdColors.maroon)),
           ],
           const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _continue,
-            child: Text(t.t('join.continue')),
-          ),
+          FilledButton(onPressed: _continue, child: Text(t.t('join.continue'))),
         ],
       ),
     );
@@ -468,10 +478,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       unawaited(() async {
         try {
           final room = await api.getPersonalRoom();
-          final display = (room['meeting_id_display'] as String?) ?? '';
-          final meeting = room['meeting'] as Map<String, dynamic>?;
-          final pmi =
-              display.isNotEmpty ? display : ((meeting?['id'] as String?) ?? '');
+          final pmi = room.meetingIdDisplay.isNotEmpty
+              ? room.meetingIdDisplay
+              : room.meetingId;
           if (mounted) setState(() => pmiDisplay = pmi);
         } catch (_) {}
       }());
@@ -494,7 +503,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               const SizedBox(height: 16),
               const TextField(decoration: InputDecoration(labelText: 'Title')),
               const SizedBox(height: 12),
-              const TextField(decoration: InputDecoration(labelText: 'Start (local)')),
+              const TextField(
+                decoration: InputDecoration(labelText: 'Start (local)'),
+              ),
               const SizedBox(height: 12),
               const TextField(
                 decoration: InputDecoration(labelText: 'Duration (minutes)'),
@@ -510,7 +521,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 title: Text(l10n.t('schedule.generateAuto')),
                 value: 'generate',
                 groupValue: meetingIdMode,
-                onChanged: (v) => setState(() => meetingIdMode = v ?? 'generate'),
+                onChanged: (v) =>
+                    setState(() => meetingIdMode = v ?? 'generate'),
               ),
               RadioListTile<String>(
                 contentPadding: EdgeInsets.zero,
@@ -569,7 +581,10 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
   Future<void> _join() async {
     final ctx = activeJoin;
     if (ctx == null || ctx.meetingId.isEmpty) {
-      setState(() => error = 'No meeting selected. Go back and enter a meeting link or ID.');
+      setState(
+        () => error =
+            'No meeting selected. Go back and enter a meeting link or ID.',
+      );
       return;
     }
     setState(() {
@@ -824,7 +839,9 @@ class SettingsScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: DropdownButtonFormField<AppLocale>(
                   value: localeController.locale,
-                  decoration: InputDecoration(labelText: t.t('settings.language')),
+                  decoration: InputDecoration(
+                    labelText: t.t('settings.language'),
+                  ),
                   items: [
                     for (final loc in AppLocale.values)
                       DropdownMenuItem(value: loc, child: Text(loc.label)),
@@ -834,16 +851,27 @@ class SettingsScreen extends StatelessWidget {
                   },
                 ),
               ),
+              ListTile(
+                leading: const Icon(Icons.meeting_room_outlined),
+                title: Text(t.t('settings.personalRoom')),
+                subtitle: Text(t.t('settings.personalRoomHint')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.pushNamed(context, '/personal-room'),
+              ),
               const SizedBox(height: 8),
               SwitchListTile(
                 title: const Text('Low-data mode'),
-                subtitle: const Text('Prefer audio; keep video small when needed'),
+                subtitle: const Text(
+                  'Prefer audio; keep video small when needed',
+                ),
                 value: true,
                 onChanged: (_) {},
               ),
               const ListTile(
                 title: Text('Media'),
-                subtitle: Text('Camera and microphone use your device settings'),
+                subtitle: Text(
+                  'Camera and microphone use your device settings',
+                ),
               ),
               const ListTile(
                 title: Text('Notifications'),
@@ -857,11 +885,16 @@ class SettingsScreen extends StatelessWidget {
               ListTile(
                 title: Text(t.t('update.settingsTitle')),
                 subtitle: Text(
-                  t.t('update.currentVersion').replaceAll('{version}', kAppVersionName),
+                  t
+                      .t('update.currentVersion')
+                      .replaceAll('{version}', kAppVersionName),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: FilledButton(
                   onPressed: () => unawaited(checkUpdatesManual(context)),
                   child: Text(t.t('update.checkNow')),

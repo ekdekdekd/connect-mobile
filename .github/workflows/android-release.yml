@@ -163,6 +163,12 @@ jobs:
           prerelease: true
           files: dist/*
           body: |
+            ## Meeting features
+            - Android screen sharing, emoji reactions, chat replies, and emoji insertion
+            - Personal Room defaults for passcode, lobby, authentication, video, and chat
+
+            iOS screen sharing is not available in this build; it needs a ReplayKit broadcast extension and App Group signing.
+
             ## Install
             1. Download `EKD-Connect-*-android.apk`
             2. Allow **Install unknown apps** for your browser/file manager

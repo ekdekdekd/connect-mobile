@@ -2,6 +2,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 // material_ui re-exports GlobalMaterialLocalizations; keep Flutter's delegate.
 import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
 import 'l10n.dart';
+import 'personal_room_settings_screen.dart';
 import 'room/room_screen.dart';
 import 'screens.dart';
 import 'theme.dart';
@@ -26,7 +27,9 @@ class EkdConnectApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           theme: buildEkdTheme(),
           locale: locale.flutterLocale,
-          supportedLocales: AppLocale.values.map((e) => e.flutterLocale).toList(),
+          supportedLocales: AppLocale.values
+              .map((e) => e.flutterLocale)
+              .toList(),
           localizationsDelegates: const [
             GlobalMaterialLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
@@ -34,7 +37,9 @@ class EkdConnectApp extends StatelessWidget {
           ],
           builder: (context, child) {
             return Directionality(
-              textDirection: locale.isRtl ? TextDirection.rtl : TextDirection.ltr,
+              textDirection: locale.isRtl
+                  ? TextDirection.rtl
+                  : TextDirection.ltr,
               child: child ?? const SizedBox.shrink(),
             );
           },
@@ -49,6 +54,7 @@ class EkdConnectApp extends StatelessWidget {
             '/room': (_) => const RoomScreen(),
             '/after': (_) => const AfterScreen(),
             '/settings': (_) => const SettingsScreen(),
+            '/personal-room': (_) => const PersonalRoomSettingsScreen(),
           },
         );
       },

@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:livekit_client/livekit_client.dart';
@@ -5,6 +7,7 @@ import 'package:livekit_client/livekit_client.dart';
 import '../api_client.dart';
 import '../theme.dart';
 import 'live_session.dart';
+import 'protocol.dart';
 
 class RoomScreen extends StatefulWidget {
   const RoomScreen({super.key});
@@ -16,6 +19,7 @@ class RoomScreen extends StatefulWidget {
 class _RoomScreenState extends State<RoomScreen> {
   LiveSession? session;
   bool chatOpen = false;
+  MeetingChatMessage? replyTo;
   final chatCtrl = TextEditingController();
 
   @override
@@ -111,6 +115,53 @@ class _RoomScreenState extends State<RoomScreen> {
                     label: (s?.handUp ?? false) ? 'Lower' : 'Hand',
                     onTap: () => s?.toggleHand(),
                   ),
+                  Tooltip(
+                    message: Platform.isAndroid
+                        ? 'Share screen'
+                        : 'Screen sharing requires a ReplayKit extension and is not configured for iOS.',
+                    child: _RoomChip(
+                      label: (s?.sharing ?? false)
+                          ? 'Stop sharing'
+                          : 'Share screen',
+                      onTap: s == null || !Platform.isAndroid
+                          ? null
+                          : () => _runRoomAction(s.toggleScreenShare),
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Send reaction',
+                    color: EkdColors.roomSurface,
+                    onSelected: (emoji) {
+                      if (s != null) {
+                        _runRoomAction(() => s.sendReaction(emoji));
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(value: '👏', child: Text('👏  Clap')),
+                      PopupMenuItem(value: '👍', child: Text('👍  Like')),
+                      PopupMenuItem(value: '❤️', child: Text('❤️  Love')),
+                      PopupMenuItem(value: '😂', child: Text('😂  Laugh')),
+                      PopupMenuItem(value: '🎉', child: Text('🎉  Celebrate')),
+                    ],
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 72,
+                        minHeight: 48,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: EkdColors.ivory.withValues(alpha: 0.25),
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Text(
+                        'React',
+                        style: TextStyle(color: EkdColors.ivory),
+                      ),
+                    ),
+                  ),
                   _RoomChip(
                     label: 'Chat',
                     onTap: () => setState(() => chatOpen = !chatOpen),
@@ -151,6 +202,15 @@ class _RoomScreenState extends State<RoomScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
+        if (s.mediaActionError != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              s.mediaActionError!,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
         if (s.mediaPending)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
@@ -166,6 +226,11 @@ class _RoomScreenState extends State<RoomScreen> {
           cameraOff: s.cameraOff,
           handUp: s.handUp,
           videoTrack: _firstVideo(local?.videoTrackPublications),
+          isScreenShare: _hasScreenShare(local?.videoTrackPublications),
+          reaction:
+              s.reactions[local?.identity] ??
+              s.reactions[s.participantId] ??
+              s.reactions['local'],
           isLocal: true,
         ),
         for (final p in remotes)
@@ -175,6 +240,8 @@ class _RoomScreenState extends State<RoomScreen> {
             cameraOff: s.remoteCamOff[p.identity] ?? true,
             handUp: s.hands[p.identity] ?? false,
             videoTrack: _firstVideo(p.videoTrackPublications),
+            isScreenShare: _hasScreenShare(p.videoTrackPublications),
+            reaction: s.reactions[p.identity],
             isLocal: false,
           ),
       ],
@@ -187,6 +254,8 @@ class _RoomScreenState extends State<RoomScreen> {
     required bool cameraOff,
     required bool handUp,
     required VideoTrack? videoTrack,
+    required bool isScreenShare,
+    required String? reaction,
     required bool isLocal,
   }) {
     return Container(
@@ -201,7 +270,7 @@ class _RoomScreenState extends State<RoomScreen> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (!cameraOff && videoTrack != null)
+          if ((!cameraOff || isScreenShare) && videoTrack != null)
             VideoTrackRenderer(videoTrack)
           else
             Center(
@@ -211,6 +280,24 @@ class _RoomScreenState extends State<RoomScreen> {
                   color: EkdColors.ivory,
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          if (reaction != null)
+            Positioned(
+              top: 12,
+              right: 12,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  child: Text(reaction, style: const TextStyle(fontSize: 24)),
                 ),
               ),
             ),
@@ -231,10 +318,27 @@ class _RoomScreenState extends State<RoomScreen> {
                     ),
                   ),
                   if (muted)
-                    const Text('Muted', style: TextStyle(color: EkdColors.ivory, fontSize: 12)),
+                    const Text(
+                      'Muted',
+                      style: TextStyle(color: EkdColors.ivory, fontSize: 12),
+                    ),
                   if (handUp) const Text(' ✋'),
+                  if (isScreenShare)
+                    const Text(
+                      ' · sharing screen',
+                      style: TextStyle(
+                        color: EkdColors.lightGold,
+                        fontSize: 12,
+                      ),
+                    ),
                   if (isLocal)
-                    const Text(' · you', style: TextStyle(color: EkdColors.lightGold, fontSize: 12)),
+                    const Text(
+                      ' · you',
+                      style: TextStyle(
+                        color: EkdColors.lightGold,
+                        fontSize: 12,
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -256,7 +360,10 @@ class _RoomScreenState extends State<RoomScreen> {
               alignment: Alignment.centerLeft,
               child: Text(
                 'Chat',
-                style: TextStyle(color: EkdColors.ivory, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  color: EkdColors.ivory,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
@@ -279,6 +386,26 @@ class _RoomScreenState extends State<RoomScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (m.replyTo != null)
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 4),
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: EkdColors.roomElevated,
+                            border: Border(
+                              left: BorderSide(color: EkdColors.gold, width: 2),
+                            ),
+                          ),
+                          child: Text(
+                            '${m.replyTo!.name}: ${m.replyTo!.text}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: EkdColors.ivory,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
                       Text(
                         m.name,
                         style: const TextStyle(
@@ -287,13 +414,53 @@ class _RoomScreenState extends State<RoomScreen> {
                           fontSize: 12,
                         ),
                       ),
-                      Text(m.text, style: const TextStyle(color: EkdColors.ivory)),
+                      Text(
+                        m.text,
+                        style: const TextStyle(color: EkdColors.ivory),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() => replyTo = m),
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(40, 28),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('Reply'),
+                      ),
                     ],
                   ),
                 );
               },
             ),
           ),
+          if (replyTo != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Replying to ${replyTo!.name}: ${replyTo!.text}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: EkdColors.lightGold,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cancel reply',
+                    onPressed: () => setState(() => replyTo = null),
+                    icon: const Icon(
+                      Icons.close,
+                      size: 18,
+                      color: EkdColors.ivory,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.all(8),
             child: Row(
@@ -311,6 +478,14 @@ class _RoomScreenState extends State<RoomScreen> {
                   ),
                 ),
                 IconButton(
+                  tooltip: 'Insert emoji',
+                  onPressed: _insertEmoji,
+                  icon: const Icon(
+                    Icons.emoji_emotions_outlined,
+                    color: EkdColors.gold,
+                  ),
+                ),
+                IconButton(
                   onPressed: _sendChat,
                   icon: const Icon(Icons.send, color: EkdColors.gold),
                 ),
@@ -324,8 +499,38 @@ class _RoomScreenState extends State<RoomScreen> {
 
   void _sendChat() {
     final text = chatCtrl.text;
+    final quoted = replyTo;
     chatCtrl.clear();
-    session?.sendChat(text);
+    setState(() => replyTo = null);
+    session?.sendChat(
+      text,
+      replyTo: quoted == null
+          ? null
+          : ChatReplyTo(id: quoted.id, name: quoted.name, text: quoted.text),
+    );
+  }
+
+  void _insertEmoji() {
+    const emoji = '😊';
+    final value = chatCtrl.value;
+    final selection = value.selection;
+    final start = selection.isValid ? selection.start : value.text.length;
+    final end = selection.isValid ? selection.end : value.text.length;
+    chatCtrl.value = TextEditingValue(
+      text: value.text.replaceRange(start, end, emoji),
+      selection: TextSelection.collapsed(offset: start + emoji.length),
+    );
+  }
+
+  Future<void> _runRoomAction(Future<void> Function() action) async {
+    try {
+      await action();
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Meeting action failed: $error')));
+    }
   }
 
   Future<void> _copyDiagnostics(LiveSession s) async {
@@ -348,12 +553,25 @@ class _RoomScreenState extends State<RoomScreen> {
 
   VideoTrack? _firstVideo(Iterable<dynamic>? pubs) {
     if (pubs == null) return null;
+    VideoTrack? camera;
     for (final pub in pubs) {
       final track = pub.track;
       final muted = pub.muted == true;
-      if (track is VideoTrack && !muted) return track;
+      if (track is! VideoTrack || muted) continue;
+      if (pub.source == TrackSource.screenShareVideo) return track;
+      camera ??= track;
     }
-    return null;
+    return camera;
+  }
+
+  bool _hasScreenShare(Iterable<dynamic>? pubs) {
+    return pubs?.any(
+          (pub) =>
+              pub.source == TrackSource.screenShareVideo &&
+              pub.track is VideoTrack &&
+              pub.muted != true,
+        ) ??
+        false;
   }
 }
 

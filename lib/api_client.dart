@@ -54,12 +54,12 @@ class Meeting {
   final bool lobbyEnabled;
 
   factory Meeting.fromJson(Map<String, dynamic> j) => Meeting(
-        id: j['id'] as String,
-        title: j['title'] as String? ?? '',
-        status: j['status'] as String? ?? '',
-        joinUrl: j['join_url'] as String? ?? '',
-        lobbyEnabled: j['lobby_enabled'] as bool? ?? true,
-      );
+    id: j['id'] as String,
+    title: j['title'] as String? ?? '',
+    status: j['status'] as String? ?? '',
+    joinUrl: j['join_url'] as String? ?? '',
+    lobbyEnabled: j['lobby_enabled'] as bool? ?? true,
+  );
 }
 
 class MediaInfo {
@@ -69,10 +69,10 @@ class MediaInfo {
   final String mode;
 
   factory MediaInfo.fromJson(Map<String, dynamic>? j) => MediaInfo(
-        provider: j?['provider'] as String? ?? 'livekit',
-        url: j?['url'] as String? ?? '',
-        mode: j?['mode'] as String? ?? 'placeholder',
-      );
+    provider: j?['provider'] as String? ?? 'livekit',
+    url: j?['url'] as String? ?? '',
+    mode: j?['mode'] as String? ?? 'placeholder',
+  );
 }
 
 class JoinResponse {
@@ -92,13 +92,13 @@ class JoinResponse {
   final bool isHost;
 
   factory JoinResponse.fromJson(Map<String, dynamic> j) => JoinResponse(
-        state: j['state'] as String,
-        participantId: j['participant_id'] as String,
-        meeting: Meeting.fromJson(j['meeting'] as Map<String, dynamic>),
-        roomToken: j['room_token'] as String?,
-        media: MediaInfo.fromJson(j['media'] as Map<String, dynamic>?),
-        isHost: j['is_host'] == true,
-      );
+    state: j['state'] as String,
+    participantId: j['participant_id'] as String,
+    meeting: Meeting.fromJson(j['meeting'] as Map<String, dynamic>),
+    roomToken: j['room_token'] as String?,
+    media: MediaInfo.fromJson(j['media'] as Map<String, dynamic>?),
+    isHost: j['is_host'] == true,
+  );
 }
 
 class JoinContext {
@@ -122,6 +122,53 @@ class JoinContext {
   bool isHost;
 }
 
+class PersonalRoomSettings {
+  const PersonalRoomSettings({
+    required this.meetingId,
+    required this.meetingIdDisplay,
+    required this.title,
+    required this.passcode,
+    required this.inviteLink,
+    required this.lobbyEnabled,
+    required this.requireAuth,
+    required this.videoHostOn,
+    required this.videoParticipantOn,
+    required this.chatAccess,
+  });
+
+  final String meetingId;
+  final String meetingIdDisplay;
+  final String title;
+  final String passcode;
+  final String inviteLink;
+  final bool lobbyEnabled;
+  final bool requireAuth;
+  final bool videoHostOn;
+  final bool videoParticipantOn;
+  final bool chatAccess;
+
+  factory PersonalRoomSettings.fromJson(Map<String, dynamic> json) {
+    final meeting = json['meeting'];
+    if (meeting is! Map<String, dynamic>) {
+      throw const FormatException(
+        'Personal room response did not include a meeting.',
+      );
+    }
+    return PersonalRoomSettings(
+      meetingId: meeting['id'] as String? ?? '',
+      meetingIdDisplay: json['meeting_id_display'] as String? ?? '',
+      title: meeting['title'] as String? ?? '',
+      passcode: json['passcode'] as String? ?? '',
+      inviteLink: json['invite_link'] as String? ?? '',
+      lobbyEnabled: meeting['lobby_enabled'] as bool? ?? true,
+      requireAuth: meeting['require_auth'] as bool? ?? false,
+      videoHostOn: meeting['video_host_on'] as bool? ?? true,
+      videoParticipantOn: meeting['video_participant_on'] as bool? ?? true,
+      chatAccess: meeting['chat_access'] as bool? ?? true,
+    );
+  }
+}
+
 /// Process-wide join context for the IA flow (no secure storage yet).
 JoinContext? activeJoin;
 String? accessToken;
@@ -129,10 +176,11 @@ String? accessToken;
 class EkdConnectClient {
   /// Debug → localhost. Release → production API unless [baseUrl] is passed.
   EkdConnectClient({String? baseUrl})
-      : baseUrl = baseUrl ??
-            (kReleaseMode
-                ? 'https://connect.ekddigital.com/v1'
-                : 'http://127.0.0.1:8080/v1');
+    : baseUrl =
+          baseUrl ??
+          (kReleaseMode
+              ? 'https://connect.ekddigital.com/v1'
+              : 'http://127.0.0.1:8080/v1');
   final String baseUrl;
 
   Future<Map<String, dynamic>?> _request(
@@ -156,6 +204,8 @@ class EkdConnectClient {
         res = await http.get(uri, headers: h);
       case 'POST':
         res = await http.post(uri, headers: h, body: encoded);
+      case 'PATCH':
+        res = await http.patch(uri, headers: h, body: encoded);
       case 'DELETE':
         res = await http.delete(uri, headers: h);
       default:
@@ -176,10 +226,11 @@ class EkdConnectClient {
   }
 
   Future<void> createSession(String email, String password) async {
-    final data = await _request('POST', '/sessions', body: {
-      'email': email,
-      'password': password,
-    });
+    final data = await _request(
+      'POST',
+      '/sessions',
+      body: {'email': email, 'password': password},
+    );
     accessToken = data!['access_token'] as String?;
   }
 
@@ -254,23 +305,38 @@ class EkdConnectClient {
     );
   }
 
-  Future<Map<String, dynamic>> getPersonalRoom() async {
+  Future<PersonalRoomSettings> getPersonalRoom() async {
     final data = await _request('GET', '/me/personal-room');
-    return data!;
+    return PersonalRoomSettings.fromJson(data!);
   }
 
-  Future<Map<String, dynamic>> updatePersonalRoom({
+  Future<PersonalRoomSettings> updatePersonalRoom({
+    String? title,
     String? passcode,
     bool? lobbyEnabled,
+    bool? requireAuth,
+    bool? videoHostOn,
+    bool? videoParticipantOn,
+    bool? chatAccess,
   }) async {
     final body = <String, dynamic>{};
+    if (title != null) body['title'] = title;
     if (passcode != null) body['passcode'] = passcode;
     if (lobbyEnabled != null) body['lobby_enabled'] = lobbyEnabled;
+    if (requireAuth != null) body['require_auth'] = requireAuth;
+    if (videoHostOn != null) body['video_host_on'] = videoHostOn;
+    if (videoParticipantOn != null) {
+      body['video_participant_on'] = videoParticipantOn;
+    }
+    if (chatAccess != null) body['chat_access'] = chatAccess;
     final data = await _request('PATCH', '/me/personal-room', body: body);
-    return data!;
+    return PersonalRoomSettings.fromJson(data!);
   }
 
-  Future<Map<String, dynamic>> claimHost(String meetingId, String hostKey) async {
+  Future<Map<String, dynamic>> claimHost(
+    String meetingId,
+    String hostKey,
+  ) async {
     final data = await _request(
       'POST',
       '/meetings/${Uri.encodeComponent(meetingId)}/claim-host',
