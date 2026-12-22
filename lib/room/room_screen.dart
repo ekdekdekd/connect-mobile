@@ -1,10 +1,11 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:livekit_client/livekit_client.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
+import '../layout.dart';
 import '../theme.dart';
 import 'live_session.dart';
 import 'protocol.dart';
@@ -29,6 +30,8 @@ class _RoomScreenState extends State<RoomScreen> {
     final s = LiveSession(
       displayName: ctx?.displayName ?? 'Guest',
       participantId: ctx?.participantId ?? '',
+      preferMuted: !(ctx?.microphoneOn ?? false),
+      preferCameraOff: !(ctx?.cameraOn ?? false),
     );
     session = s;
     s.addListener(_onUpdate);
@@ -88,108 +91,159 @@ class _RoomScreenState extends State<RoomScreen> {
               ),
             ),
             Expanded(
-              child: Row(
-                children: [
-                  Expanded(child: _buildStage(s)),
-                  if (chatOpen) _buildChat(s),
-                ],
-              ),
-            ),
-            Container(
-              color: EkdColors.roomSurface,
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 20),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _RoomChip(
-                    label: (s?.muted ?? true) ? 'Unmute' : 'Mute',
-                    onTap: () => s?.toggleMute(),
-                  ),
-                  _RoomChip(
-                    label: (s?.cameraOff ?? true) ? 'Camera on' : 'Camera off',
-                    onTap: () => s?.toggleCamera(),
-                  ),
-                  _RoomChip(
-                    label: (s?.handUp ?? false) ? 'Lower' : 'Hand',
-                    onTap: () => s?.toggleHand(),
-                  ),
-                  Tooltip(
-                    message: Platform.isAndroid
-                        ? 'Share screen'
-                        : 'Screen sharing requires a ReplayKit extension and is not configured for iOS.',
-                    child: _RoomChip(
-                      label: (s?.sharing ?? false)
-                          ? 'Stop sharing'
-                          : 'Share screen',
-                      onTap: s == null || !Platform.isAndroid
-                          ? null
-                          : () => _runRoomAction(s.toggleScreenShare),
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Send reaction',
-                    color: EkdColors.roomSurface,
-                    onSelected: (emoji) {
-                      if (s != null) {
-                        _runRoomAction(() => s.sendReaction(emoji));
-                      }
-                    },
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(value: '👏', child: Text('👏  Clap')),
-                      PopupMenuItem(value: '👍', child: Text('👍  Like')),
-                      PopupMenuItem(value: '❤️', child: Text('❤️  Love')),
-                      PopupMenuItem(value: '😂', child: Text('😂  Laugh')),
-                      PopupMenuItem(value: '🎉', child: Text('🎉  Celebrate')),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // On phones the chat covers the pictures instead of
+                  // squeezing them into a strip.
+                  final beside = box.maxWidth >= kWideLayout;
+                  return Row(
+                    children: [
+                      if (beside || !chatOpen) Expanded(child: _buildStage(s)),
+                      if (chatOpen && beside)
+                        SizedBox(width: 320, child: _buildChat(s)),
+                      if (chatOpen && !beside) Expanded(child: _buildChat(s)),
                     ],
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 72,
-                        minHeight: 48,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: EkdColors.ivory.withValues(alpha: 0.25),
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'React',
-                        style: TextStyle(color: EkdColors.ivory),
-                      ),
-                    ),
-                  ),
-                  _RoomChip(
-                    label: 'Chat',
-                    onTap: () => setState(() => chatOpen = !chatOpen),
-                  ),
-                  _RoomChip(
-                    label: 'Copy diagnostics',
-                    onTap: s == null ? null : () => _copyDiagnostics(s),
-                  ),
-                  _RoomChip(
-                    label: 'Leave',
-                    danger: true,
-                    onTap: () async {
-                      await s?.disconnect();
-                      activeJoin = null;
-                      if (!context.mounted) return;
-                      Navigator.pushNamedAndRemoveUntil(
-                        context,
-                        '/after',
-                        (route) => route.isFirst,
-                      );
-                    },
-                  ),
-                ],
+                  );
+                },
               ),
             ),
+            _buildControls(s),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildControls(LiveSession? s) {
+    final muted = s?.muted ?? true;
+    final cameraOff = s?.cameraOff ?? true;
+    return Container(
+      color: EkdColors.roomSurface,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Row(
+            children: [
+              _RoomButton(
+                icon: muted ? Icons.mic_off : Icons.mic,
+                label: muted ? 'Unmute' : 'Mute',
+                onTap: () => s?.toggleMute(),
+              ),
+              _RoomButton(
+                icon: cameraOff ? Icons.videocam_off : Icons.videocam,
+                label: cameraOff ? 'Start video' : 'Stop video',
+                onTap: () => s?.toggleCamera(),
+              ),
+              _RoomButton(
+                icon: Icons.chat_bubble_outline,
+                label: 'Chat',
+                selected: chatOpen,
+                onTap: () => setState(() => chatOpen = !chatOpen),
+              ),
+              _RoomButton(
+                icon: Icons.more_horiz,
+                label: 'More',
+                selected: (s?.handUp ?? false) || (s?.sharing ?? false),
+                onTap: s == null ? null : () => _showMore(s),
+              ),
+              _RoomButton(
+                icon: Icons.call_end,
+                label: 'Leave',
+                danger: true,
+                onTap: _leave,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _leave() async {
+    await session?.disconnect();
+    activeJoin = null;
+    if (!mounted) return;
+    Navigator.pushNamedAndRemoveUntil(
+      context,
+      '/after',
+      (route) => route.isFirst,
+    );
+  }
+
+  Future<void> _showMore(LiveSession s) {
+    return showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: EkdColors.roomSurface,
+      isScrollControlled: true,
+      builder: (sheet) {
+        Widget action(IconData icon, String label, VoidCallback? onTap) {
+          final color = EkdColors.ivory.withValues(alpha: onTap == null ? .5 : 1);
+          return ListTile(
+            leading: Icon(icon, color: color),
+            title: Text(label, style: TextStyle(color: color)),
+            onTap: onTap == null
+                ? null
+                : () {
+                    Navigator.pop(sheet);
+                    onTap();
+                  },
+          );
+        }
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (final (emoji, name) in const [
+                      ('👏', 'Clap'),
+                      ('👍', 'Like'),
+                      ('❤️', 'Love'),
+                      ('😂', 'Laugh'),
+                      ('🎉', 'Celebrate'),
+                    ])
+                      IconButton(
+                        tooltip: name,
+                        onPressed: () {
+                          Navigator.pop(sheet);
+                          _runRoomAction(() => s.sendReaction(emoji));
+                        },
+                        icon: Text(emoji, style: const TextStyle(fontSize: 26)),
+                      ),
+                  ],
+                ),
+                action(
+                  Icons.back_hand_outlined,
+                  s.handUp ? 'Lower hand' : 'Raise hand',
+                  () => _runRoomAction(s.toggleHand),
+                ),
+                action(
+                  Icons.screen_share_outlined,
+                  !Platform.isAndroid
+                      ? 'Screen sharing is not available on iPhone yet'
+                      : s.sharing
+                      ? 'Stop sharing'
+                      : 'Share screen',
+                  Platform.isAndroid
+                      ? () => _runRoomAction(s.toggleScreenShare)
+                      : null,
+                ),
+                action(
+                  Icons.network_check,
+                  'Copy network diagnostics',
+                  () => _copyDiagnostics(s),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -199,8 +253,9 @@ class _RoomScreenState extends State<RoomScreen> {
     }
     final local = s.room?.localParticipant;
     final remotes = s.remotes;
-    return ListView(
-      padding: const EdgeInsets.all(12),
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: Column(
       children: [
         if (s.mediaActionError != null)
           Padding(
@@ -220,6 +275,10 @@ class _RoomScreenState extends State<RoomScreen> {
               style: const TextStyle(color: EkdColors.ivory),
             ),
           ),
+        Expanded(
+          child: Gallery(
+          color: EkdColors.ivory,
+          tiles: [
         _participantCard(
           label: s.displayName,
           muted: s.muted,
@@ -244,7 +303,11 @@ class _RoomScreenState extends State<RoomScreen> {
             reaction: s.reactions[p.identity],
             isLocal: false,
           ),
+          ],
+          ),
+        ),
       ],
+      ),
     );
   }
 
@@ -259,8 +322,6 @@ class _RoomScreenState extends State<RoomScreen> {
     required bool isLocal,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      height: 200,
       decoration: BoxDecoration(
         color: EkdColors.roomElevated,
         borderRadius: BorderRadius.circular(12),
@@ -271,15 +332,37 @@ class _RoomScreenState extends State<RoomScreen> {
         fit: StackFit.expand,
         children: [
           if ((!cameraOff || isScreenShare) && videoTrack != null)
-            VideoTrackRenderer(videoTrack)
+            VideoTrackRenderer(
+              videoTrack,
+              // People fill their tile; a shared screen is shown whole.
+              fit: isScreenShare ? VideoViewFit.contain : VideoViewFit.cover,
+            )
           else
             Center(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  color: EkdColors.ivory,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
+              child: FractionallySizedBox(
+                heightFactor: 0.45,
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: EkdColors.navy,
+                      shape: BoxShape.circle,
+                    ),
+                    child: FittedBox(
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(
+                          label.trim().isEmpty
+                              ? '?'
+                              : label.trim().characters.first.toUpperCase(),
+                          style: const TextStyle(
+                            color: EkdColors.ivory,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -312,32 +395,28 @@ class _RoomScreenState extends State<RoomScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      label,
-                      style: const TextStyle(color: EkdColors.ivory),
+                      isLocal ? '$label (you)' : label,
+                      style: const TextStyle(
+                        color: EkdColors.ivory,
+                        fontSize: 12,
+                      ),
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   if (muted)
-                    const Text(
-                      'Muted',
-                      style: TextStyle(color: EkdColors.ivory, fontSize: 12),
+                    const Icon(
+                      Icons.mic_off,
+                      semanticLabel: 'Muted',
+                      size: 14,
+                      color: EkdColors.ivory,
                     ),
                   if (handUp) const Text(' ✋'),
                   if (isScreenShare)
-                    const Text(
-                      ' · sharing screen',
-                      style: TextStyle(
-                        color: EkdColors.lightGold,
-                        fontSize: 12,
-                      ),
-                    ),
-                  if (isLocal)
-                    const Text(
-                      ' · you',
-                      style: TextStyle(
-                        color: EkdColors.lightGold,
-                        fontSize: 12,
-                      ),
+                    const Icon(
+                      Icons.screen_share,
+                      semanticLabel: 'Sharing screen',
+                      size: 14,
+                      color: EkdColors.lightGold,
                     ),
                 ],
               ),
@@ -350,7 +429,6 @@ class _RoomScreenState extends State<RoomScreen> {
 
   Widget _buildChat(LiveSession? s) {
     return Container(
-      width: 260,
       color: EkdColors.roomSurface,
       child: Column(
         children: [
@@ -575,28 +653,47 @@ class _RoomScreenState extends State<RoomScreen> {
   }
 }
 
-class _RoomChip extends StatelessWidget {
-  const _RoomChip({required this.label, this.onTap, this.danger = false});
+class _RoomButton extends StatelessWidget {
+  const _RoomButton({
+    required this.icon,
+    required this.label,
+    this.onTap,
+    this.selected = false,
+    this.danger = false,
+  });
+
+  final IconData icon;
   final String label;
   final VoidCallback? onTap;
+  final bool selected;
   final bool danger;
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 72, minHeight: 48),
-      child: OutlinedButton(
+    final color = selected ? EkdColors.lightGold : EkdColors.ivory;
+    return Expanded(
+      child: TextButton(
         onPressed: onTap,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: EkdColors.ivory,
-          side: BorderSide(
-            color: danger
-                ? EkdColors.ivory.withValues(alpha: 0.55)
-                : EkdColors.ivory.withValues(alpha: 0.25),
-          ),
-          backgroundColor: danger ? EkdColors.maroon : Colors.transparent,
+        style: TextButton.styleFrom(
+          foregroundColor: color,
+          backgroundColor: danger ? EkdColors.maroon : null,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          minimumSize: const Size(48, 52),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
-        child: Text(label),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 22),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11),
+            ),
+          ],
+        ),
       ),
     );
   }

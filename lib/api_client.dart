@@ -111,6 +111,8 @@ class JoinContext {
     this.mediaMode,
     this.mediaUrl,
     this.isHost = false,
+    this.cameraOn = false,
+    this.microphoneOn = false,
   });
   String meetingId;
   String displayName;
@@ -120,6 +122,8 @@ class JoinContext {
   String? mediaMode;
   String? mediaUrl;
   bool isHost;
+  bool cameraOn;
+  bool microphoneOn;
 }
 
 class PersonalRoomSettings {
@@ -168,6 +172,9 @@ class PersonalRoomSettings {
     );
   }
 }
+
+/// Keeps the camera picture small to save data. Lasts until the app closes.
+bool lowDataMode = false;
 
 /// Process-wide join context for the IA flow (no secure storage yet).
 JoinContext? activeJoin;
@@ -234,6 +241,14 @@ class EkdConnectClient {
     accessToken = data!['access_token'] as String?;
   }
 
+  Future<void> deleteSession() async {
+    try {
+      await _request('DELETE', '/sessions/me');
+    } finally {
+      accessToken = null;
+    }
+  }
+
   Future<List<Meeting>> listMeetings() async {
     final data = await _request('GET', '/meetings');
     final items = (data!['items'] as List<dynamic>? ?? [])
@@ -247,11 +262,13 @@ class EkdConnectClient {
     String? passcode,
     bool usePmi = false,
     String meetingIdMode = 'generate',
+    DateTime? startsAt,
   }) async {
     final pmi = usePmi || meetingIdMode == 'pmi';
     final body = <String, dynamic>{
       'title': title,
-      'kind': 'instant',
+      'kind': startsAt == null ? 'instant' : 'scheduled',
+      if (startsAt != null) 'starts_at': startsAt.toUtc().toIso8601String(),
       'lobby_enabled': lobbyEnabled,
       'meeting_id_mode': pmi ? 'pmi' : 'generate',
       'use_pmi': pmi,

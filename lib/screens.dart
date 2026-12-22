@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'api_client.dart';
 import 'app_update.dart';
 import 'brand.dart';
+import 'device_preview.dart';
 import 'l10n.dart';
+import 'layout.dart';
 import 'theme.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -19,16 +21,38 @@ class _HomeScreenState extends State<HomeScreen> {
   String? error;
   bool busy = false;
   String pmiDisplay = '';
+  Timer? _updateCheck;
 
   @override
   void initState() {
     super.initState();
     _load();
     // Sideload path: GitHub Releases APK check (not Play in-app updates).
-    Future<void>.delayed(const Duration(seconds: 4), () {
+    _updateCheck = Timer(const Duration(seconds: 4), () {
       if (!mounted) return;
       unawaited(maybePromptGithubUpdate(context));
     });
+  }
+
+  @override
+  void dispose() {
+    _updateCheck?.cancel();
+    super.dispose();
+  }
+
+  /// Opens a page and refreshes the meetings when it closes.
+  Future<void> _open(String route) async {
+    await Navigator.pushNamed(context, route);
+    if (mounted) await _load();
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await api.deleteSession();
+    } catch (_) {
+      // Signed out on this device even when the server cannot be reached.
+    }
+    if (mounted) await _load();
   }
 
   Future<void> _load() async {
@@ -185,49 +209,13 @@ class _HomeScreenState extends State<HomeScreen> {
             actions: [
               IconButton(
                 tooltip: l10n.t('nav.settings'),
-                onPressed: () => Navigator.pushNamed(context, '/settings'),
+                onPressed: () => _open('/settings'),
                 icon: const Icon(Icons.settings_outlined),
               ),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              const EkdBrandMark(size: 64),
-              const SizedBox(height: 12),
-              Text(
-                l10n.t('home.lead'),
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: EkdColors.charcoal.withValues(alpha: 0.8),
-                ),
-              ),
-              if (error != null) ...[
-                const SizedBox(height: 12),
-                Text(error!, style: const TextStyle(color: EkdColors.maroon)),
-              ],
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: busy ? null : _openNewMeeting,
-                child: Text(
-                  busy ? l10n.t('home.creating') : l10n.t('home.newMeeting'),
-                ),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => Navigator.pushNamed(context, '/join'),
-                child: Text(l10n.t('home.join')),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => Navigator.pushNamed(context, '/schedule'),
-                child: Text(l10n.t('home.schedule')),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: () => Navigator.pushNamed(context, '/auth'),
-                child: Text(l10n.t('nav.signIn')),
-              ),
-              const SizedBox(height: 28),
+          body: PageBody(
+            side: [
               Text(
                 l10n.t('home.upcoming'),
                 style: Theme.of(context).textTheme.titleLarge,
@@ -247,6 +235,54 @@ class _HomeScreenState extends State<HomeScreen> {
                     when: '${m.status} · ${m.id}',
                     meetingId: m.id,
                   ),
+                ),
+            ],
+            children: [
+              Text(
+                l10n.t('home.lead'),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: EkdColors.charcoal.withValues(alpha: 0.8),
+                ),
+              ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(error!, style: const TextStyle(color: EkdColors.maroon)),
+              ],
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: busy ? null : _openNewMeeting,
+                child: Text(
+                  busy ? l10n.t('home.creating') : l10n.t('home.newMeeting'),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => _open('/join'),
+                      child: Text(l10n.t('home.join')),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => _open('/schedule'),
+                      child: Text(l10n.t('home.schedule')),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (accessToken?.isNotEmpty ?? false)
+                TextButton(
+                  onPressed: _signOut,
+                  child: Text(l10n.t('nav.signOut')),
+                )
+              else
+                OutlinedButton(
+                  onPressed: () => _open('/auth'),
+                  child: Text(l10n.t('nav.signIn')),
                 ),
             ],
           ),
@@ -327,8 +363,7 @@ class _AuthScreenState extends State<AuthScreen> {
         final t = localeController.l10n;
         return Scaffold(
           appBar: AppBar(title: Text(t.t('auth.title'))),
-          body: ListView(
-            padding: const EdgeInsets.all(20),
+          body: PageBody(
             children: [
               const EkdBrandMark(size: 48, centered: true),
               const SizedBox(height: 20),
@@ -413,23 +448,11 @@ class _JoinScreenState extends State<JoinScreen> {
     final t = localeController.l10n;
     return Scaffold(
       appBar: AppBar(title: Text(t.t('join.title'))),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      body: PageBody(
         children: [
           const EkdBrandMark(size: 48, centered: true),
           const SizedBox(height: 20),
-          Text(
-            t.t('join.title'),
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Paste a meeting link or ID. Passcode is optional. Guests do not need an account.',
-            textAlign: TextAlign.center,
-          ),
+          Text(t.t('join.lead'), textAlign: TextAlign.center),
           const SizedBox(height: 20),
           TextField(
             controller: meeting,
@@ -470,6 +493,86 @@ class ScheduleScreen extends StatefulWidget {
 class _ScheduleScreenState extends State<ScheduleScreen> {
   String meetingIdMode = 'generate';
   String pmiDisplay = '';
+  final title = TextEditingController(text: 'Team meeting');
+  final passcode = TextEditingController();
+  DateTime? start;
+  bool lobby = true;
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    title.dispose();
+    passcode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickStart() async {
+    final now = DateTime.now();
+    final day = await showDatePicker(
+      context: context,
+      initialDate: start ?? now,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 2, now.month, now.day),
+    );
+    if (day == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(
+        start ?? now.add(const Duration(hours: 1)),
+      ),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      start = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+      error = null;
+    });
+  }
+
+  String _startText(BuildContext context) {
+    final at = start;
+    if (at == null) return localeController.l10n.t('schedule.needStart');
+    final text = MaterialLocalizations.of(context);
+    return '${text.formatFullDate(at)}, '
+        '${text.formatTimeOfDay(TimeOfDay.fromDateTime(at))}';
+  }
+
+  Future<void> _save() async {
+    final l10n = localeController.l10n;
+    final at = start;
+    if (at == null) {
+      setState(() => error = l10n.t('schedule.needStart'));
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final name = title.text.trim();
+      final pmi = meetingIdMode == 'pmi';
+      await api.createMeeting(
+        name.isEmpty ? 'Team meeting' : name,
+        lobbyEnabled: lobby,
+        passcode: pmi ? null : passcode.text.trim(),
+        meetingIdMode: meetingIdMode,
+        startsAt: at,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.t('schedule.saved'))));
+      Navigator.pop(context);
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => error = e is ApiException ? e.userMessage : e.toString(),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
 
   @override
   void initState() {
@@ -496,22 +599,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         final signedIn = accessToken != null && accessToken!.isNotEmpty;
         return Scaffold(
           appBar: AppBar(title: Text(l10n.t('nav.schedule'))),
-          body: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              const Text('Set a title, start time, and duration.'),
-              const SizedBox(height: 16),
-              const TextField(decoration: InputDecoration(labelText: 'Title')),
-              const SizedBox(height: 12),
-              const TextField(
-                decoration: InputDecoration(labelText: 'Start (local)'),
-              ),
-              const SizedBox(height: 12),
-              const TextField(
-                decoration: InputDecoration(labelText: 'Duration (minutes)'),
-                keyboardType: TextInputType.number,
-              ),
-              const SizedBox(height: 16),
+          body: PageBody(
+            side: [
               Text(
                 l10n.t('schedule.meetingId'),
                 style: const TextStyle(fontWeight: FontWeight.w600),
@@ -538,11 +627,59 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     ? null
                     : (v) => setState(() => meetingIdMode = v ?? 'pmi'),
               ),
-              const SizedBox(height: 20),
-              FilledButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Save draft (stub)'),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.t('schedule.lobby')),
+                value: lobby,
+                onChanged: (v) => setState(() => lobby = v),
               ),
+              if (error != null) ...[
+                const SizedBox(height: 12),
+                Text(error!, style: const TextStyle(color: EkdColors.maroon)),
+              ],
+              const SizedBox(height: 16),
+              if (signedIn)
+                FilledButton(
+                  onPressed: busy ? null : _save,
+                  child: Text(
+                    l10n.t(busy ? 'schedule.saving' : 'schedule.save'),
+                  ),
+                )
+              else
+                FilledButton(
+                  onPressed: () async {
+                    await Navigator.pushNamed(context, '/auth');
+                    if (mounted) setState(() {});
+                  },
+                  child: Text(l10n.t('schedule.signIn')),
+                ),
+            ],
+            children: [
+              TextField(
+                controller: title,
+                decoration: InputDecoration(labelText: l10n.t('schedule.title')),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                l10n.t('schedule.start'),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _pickStart,
+                icon: const Icon(Icons.event_outlined),
+                label: Text(_startText(context)),
+              ),
+              if (meetingIdMode != 'pmi') ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: passcode,
+                  decoration: InputDecoration(
+                    labelText: l10n.t('join.passcode'),
+                  ),
+                  obscureText: true,
+                ),
+              ],
             ],
           ),
         );
@@ -562,6 +699,9 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
   late final TextEditingController name;
   late final TextEditingController passcode;
   bool busy = false;
+  bool camera = false;
+  bool microphone = false;
+  bool leaving = false;
   String? error;
 
   @override
@@ -607,13 +747,17 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
         mediaMode: res.media.mode,
         mediaUrl: res.media.url,
         isHost: res.isHost,
+        cameraOn: camera,
+        microphoneOn: microphone,
       );
       if (!mounted) return;
-      if (res.state == 'admitted') {
-        Navigator.pushNamed(context, '/room');
-      } else {
-        Navigator.pushNamed(context, '/lobby');
-      }
+      // The room needs the camera, so the preview lets go of it first.
+      setState(() => leaving = true);
+      await Navigator.pushNamed(
+        context,
+        res.state == 'admitted' ? '/room' : '/lobby',
+      );
+      if (mounted) setState(() => leaving = false);
     } catch (e) {
       setState(() {
         error = e is ApiException ? e.userMessage : e.toString();
@@ -627,28 +771,8 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Pre-join')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Text(
-            activeJoin?.meetingId.isNotEmpty == true
-                ? 'Meeting: ${activeJoin!.meetingId}'
-                : 'No meeting selected',
-          ),
-          const SizedBox(height: 12),
-          Container(
-            height: 180,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: EkdColors.roomElevated,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Text(
-              'Camera preview (stub)',
-              style: TextStyle(color: EkdColors.ivory),
-            ),
-          ),
-          const SizedBox(height: 16),
+      body: PageBody(
+        side: [
           TextField(
             controller: name,
             decoration: const InputDecoration(labelText: 'Display name'),
@@ -662,18 +786,6 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
             ),
             obscureText: true,
           ),
-          const SizedBox(height: 12),
-          const Text('Mic level'),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: const LinearProgressIndicator(
-              value: 0.42,
-              minHeight: 8,
-              color: EkdColors.navy,
-              backgroundColor: Color(0x331F1C18),
-            ),
-          ),
           if (error != null) ...[
             const SizedBox(height: 12),
             Text(error!, style: const TextStyle(color: EkdColors.maroon)),
@@ -682,6 +794,27 @@ class _PrejoinScreenState extends State<PrejoinScreen> {
           FilledButton(
             onPressed: busy ? null : _join,
             child: Text(busy ? 'Joining…' : 'Join'),
+          ),
+        ],
+        children: [
+          Text(
+            activeJoin?.meetingId.isNotEmpty == true
+                ? 'Meeting: ${activeJoin!.meetingId}'
+                : 'No meeting selected',
+          ),
+          const SizedBox(height: 12),
+          DevicePreview(on: camera && !leaving),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(localeController.l10n.t('prejoin.camera')),
+            value: camera,
+            onChanged: (v) => setState(() => camera = v),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(localeController.l10n.t('prejoin.microphone')),
+            value: microphone,
+            onChanged: (v) => setState(() => microphone = v),
           ),
         ],
       ),
@@ -768,8 +901,6 @@ class _LobbyScreenState extends State<LobbyScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Waiting room — the host will let you in.'),
-            const SizedBox(height: 16),
             const Text('Please wait — the host will let you in.'),
             if (isHost) Text('Waiting: $waiting'),
             if (error != null)
@@ -818,9 +949,14 @@ class AfterScreen extends StatelessWidget {
   }
 }
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -860,26 +996,10 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               SwitchListTile(
-                title: const Text('Low-data mode'),
-                subtitle: const Text(
-                  'Prefer audio; keep video small when needed',
-                ),
-                value: true,
-                onChanged: (_) {},
-              ),
-              const ListTile(
-                title: Text('Media'),
-                subtitle: Text(
-                  'Camera and microphone use your device settings',
-                ),
-              ),
-              const ListTile(
-                title: Text('Notifications'),
-                subtitle: Text('Meeting reminders and invites'),
-              ),
-              const ListTile(
-                title: Text('Account deletion'),
-                subtitle: Text('Request deletion of your EKD Connect account'),
+                title: Text(t.t('settings.lowData')),
+                subtitle: Text(t.t('settings.lowDataHint')),
+                value: lowDataMode,
+                onChanged: (v) => setState(() => lowDataMode = v),
               ),
               const Divider(),
               ListTile(

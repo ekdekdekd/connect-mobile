@@ -6,6 +6,7 @@ import 'package:flutter_background/flutter_background.dart';
 import 'package:flutter/foundation.dart';
 import 'package:livekit_client/livekit_client.dart';
 
+import '../api_client.dart';
 import 'media_diagnostics.dart';
 import 'protocol.dart';
 
@@ -63,7 +64,18 @@ class LiveSession extends ChangeNotifier {
       return;
     }
 
-    final room = Room();
+    final room = Room(
+      roomOptions: RoomOptions(
+        // Only fetch and send picture sizes that someone is looking at.
+        adaptiveStream: true,
+        dynacast: true,
+        defaultCameraCaptureOptions: CameraCaptureOptions(
+          params: lowDataMode
+              ? VideoParametersPresets.h180_169
+              : VideoParametersPresets.h720_169,
+        ),
+      ),
+    );
     _room = room;
     _listener = room.createListener();
     _listener!

@@ -54,3 +54,4 @@ dist/
 **/*.keystore
 **/*.jks
 
+test/shots/
