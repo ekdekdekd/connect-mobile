@@ -31,7 +31,7 @@ When Play publishing starts: use Play’s in-app update API for store builds; ke
 
 | Secret | Required | Purpose |
 | --- | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | Recommended | Base64-encoded upload/release keystore (stable identity across releases) |
+| `ANDROID_KEYSTORE_BASE64` | **Yes** | Base64-encoded upload/release keystore (stable identity across releases) |
 | `ANDROID_KEYSTORE_PASSWORD` | With keystore | Keystore password |
 | `ANDROID_KEY_ALIAS` | With keystore | Key alias |
 | `ANDROID_KEY_PASSWORD` | With keystore | Key password |
@@ -39,7 +39,7 @@ When Play publishing starts: use Play’s in-app update API for store builds; ke
 
 Workflow: `.github/workflows/android-release.yml` on tags like `v0.1.6`. After `flutter build apk`, CI **apksigner resign** with v1+v2 (AGP alone can leave META-INF while `apksigner verify` still reports v1=false unless legacy JNI packaging is on).
 
-If secrets are missing, CI **generates a one-off upload keystore**, signs with v1+v2, and still publishes. That APK installs, but the next CI-generated key will **not** update over it without uninstall — set the secrets above for a stable sideload/Play identity.
+If the secrets are missing, the release stops. Earlier releases (up to 0.1.8) were each signed with a key made up for that run, so people have to uninstall them once before installing a release signed with the permanent key. Keep a safe copy of that key: without it, no update can be installed over an existing app.
 
 Local: put `android/key.properties` + `android/app/upload.keystore` (both gitignored patterns) or rely on debug signing with v1+v2 enabled in `build.gradle.kts`.
 

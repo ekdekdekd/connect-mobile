@@ -49,20 +49,10 @@ jobs:
             KEY_PASS="${ANDROID_KEY_PASSWORD:?ANDROID_KEY_PASSWORD required with keystore secret}"
             echo "source=secret" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::ANDROID_KEYSTORE_* secrets missing — generating a CI upload keystore for this run. Set repo secrets for a stable sideload/Play identity (see docs/signing.md)."
-            # Hex only — base64 passwords include +/= and historically broke pass: forms.
-            STORE_PASS="$(openssl rand -hex 24)"
-            KEY_ALIAS="ekdconnect"
-            KEY_PASS="$STORE_PASS"
-            keytool -genkeypair -v \
-              -storetype PKCS12 \
-              -keystore "$KS_PATH" \
-              -alias "$KEY_ALIAS" \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$STORE_PASS" \
-              -keypass "$KEY_PASS" \
-              -dname "CN=EKD Connect CI, OU=Mobile, O=EKD Digital, C=GH"
-            echo "source=generated" >> "$GITHUB_OUTPUT"
+            # A key made up for one release would block every later update:
+            # Android only installs an update signed with the same key.
+            echo "::error::Add the ANDROID_KEYSTORE_* repository secrets before publishing a release. See docs/signing.md"
+            exit 1
           fi
 
           # Paths are resolved from android/app/ (see app/build.gradle.kts).
