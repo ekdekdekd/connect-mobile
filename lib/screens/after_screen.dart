@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../api_client.dart';
 
 class AfterScreen extends StatelessWidget {
   const AfterScreen({super.key});

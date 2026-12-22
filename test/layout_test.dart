@@ -150,17 +150,19 @@ void main() {
         for (final count in [1, 2, 3, 5, 9, 30]) {
           await tester.pumpWidget(
             MaterialApp(
-              home: Gallery(
-                key: ValueKey(count),
-                color: const Color(0xFFFFFFFF),
-                tiles: [
-                  for (var i = 0; i < count; i++)
-                    ColoredBox(
-                      key: ValueKey('tile-$i'),
-                      color: const Color(0xFF336699),
-                      child: const SizedBox.expand(),
-                    ),
-                ],
+              home: Scaffold(
+                body: Gallery(
+                  key: ValueKey(count),
+                  color: const Color(0xFFFFFFFF),
+                  tiles: [
+                    for (var i = 0; i < count; i++)
+                      ColoredBox(
+                        key: ValueKey('tile-$i'),
+                        color: const Color(0xFF336699),
+                        child: const SizedBox.expand(),
+                      ),
+                  ],
+                ),
               ),
             ),
           );
