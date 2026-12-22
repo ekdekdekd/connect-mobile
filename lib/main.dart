@@ -1,10 +1,16 @@
-import 'package:flutter_localizations/flutter_localizations.dart';
-// material_ui re-exports GlobalMaterialLocalizations; keep Flutter's delegate.
-import 'package:material_ui/material_ui.dart' hide GlobalMaterialLocalizations;
+import 'package:material_ui/material_ui.dart';
+
 import 'l10n.dart';
 import 'personal_room_settings_screen.dart';
 import 'room/room_screen.dart';
-import 'screens.dart';
+import 'screens/after_screen.dart';
+import 'screens/auth_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/join_screen.dart';
+import 'screens/lobby_screen.dart';
+import 'screens/prejoin_screen.dart';
+import 'screens/schedule_screen.dart';
+import 'screens/settings_screen.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -30,11 +36,7 @@ class EkdConnectApp extends StatelessWidget {
           supportedLocales: AppLocale.values
               .map((e) => e.flutterLocale)
               .toList(),
-          localizationsDelegates: const [
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           builder: (context, child) {
             return Directionality(
               textDirection: locale.isRtl

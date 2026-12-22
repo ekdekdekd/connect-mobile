@@ -2,11 +2,11 @@ import 'dart:io';
 
 import 'package:ekd_connect_mobile/api_client.dart';
 import 'package:ekd_connect_mobile/l10n.dart';
-import 'package:ekd_connect_mobile/layout.dart';
 import 'package:ekd_connect_mobile/main.dart';
+import 'package:ekd_connect_mobile/room/gallery.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// With SHOTS=1 the pages are also saved as pictures in test/shots.
 final bool shots = Platform.environment['SHOTS'] == '1';
@@ -149,9 +149,8 @@ void main() {
         useScreen(tester, size);
         for (final count in [1, 2, 3, 5, 9, 30]) {
           await tester.pumpWidget(
-            Directionality(
-              textDirection: TextDirection.ltr,
-              child: Gallery(
+            MaterialApp(
+              home: Gallery(
                 key: ValueKey(count),
                 color: const Color(0xFFFFFFFF),
                 tiles: [
