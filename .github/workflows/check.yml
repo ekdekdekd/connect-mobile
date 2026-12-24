@@ -3,6 +3,7 @@ name: Check
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", ".gitignore"]
   pull_request:
 
 permissions:
