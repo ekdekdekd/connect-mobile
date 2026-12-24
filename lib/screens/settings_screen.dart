@@ -60,7 +60,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const Divider(),
               ListTile(
-                title: Text(t.t('update.settingsTitle')),
+                title: Text(t.t('about.title')),
                 subtitle: Text(
                   t
                       .t('update.currentVersion')

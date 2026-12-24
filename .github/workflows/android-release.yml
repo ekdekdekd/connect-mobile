@@ -165,8 +165,8 @@ jobs:
             3. Open the APK — it is **v1+v2 signed** (required for sideload)
 
             ## In-app updates
-            On launch (and **Settings → Check for updates**), the app checks GitHub Releases.
-            If a newer APK exists you get **Update now** or **Update later** (never forced).
+            On launch, on return to the app and from **Settings → About**, the app checks GitHub Releases.
+            A moving banner offers a newer version; one tap downloads and installs it (never forced).
 
             See `docs/signing.md`.
         env:

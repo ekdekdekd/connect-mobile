@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app_update.dart';
 import '../api_client.dart';
 import '../layout.dart';
 import '../theme.dart';
@@ -27,6 +28,10 @@ class _RoomScreenState extends State<RoomScreen> {
   @override
   void initState() {
     super.initState();
+    // After this frame: the banner above must not rebuild during a build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) inMeeting.value = true;
+    });
     final ctx = activeJoin;
     final s = LiveSession(
       displayName: ctx?.displayName ?? 'Guest',
@@ -51,6 +56,9 @@ class _RoomScreenState extends State<RoomScreen> {
   void dispose() {
     session?.removeListener(_onUpdate);
     session?.dispose();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => inMeeting.value = false,
+    );
     super.dispose();
   }
 
@@ -101,7 +109,8 @@ class _RoomScreenState extends State<RoomScreen> {
                       if (beside || !chatOpen) Expanded(child: _buildStage(s)),
                       if (chatOpen && beside)
                         SizedBox(width: 320, child: ChatPanel(session: s)),
-                      if (chatOpen && !beside) Expanded(child: ChatPanel(session: s)),
+                      if (chatOpen && !beside)
+                        Expanded(child: ChatPanel(session: s)),
                     ],
                   );
                 },
@@ -179,7 +188,9 @@ class _RoomScreenState extends State<RoomScreen> {
       isScrollControlled: true,
       builder: (sheet) {
         Widget action(IconData icon, String label, VoidCallback? onTap) {
-          final color = EkdColors.ivory.withValues(alpha: onTap == null ? .5 : 1);
+          final color = EkdColors.ivory.withValues(
+            alpha: onTap == null ? .5 : 1,
+          );
           return ListTile(
             leading: Icon(icon, color: color),
             title: Text(label, style: TextStyle(color: color)),
@@ -256,57 +267,57 @@ class _RoomScreenState extends State<RoomScreen> {
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Column(
-      children: [
-        if (s.mediaActionError != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              s.mediaActionError!,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+        children: [
+          if (s.mediaActionError != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                s.mediaActionError!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+          if (s.mediaPending)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                s.status,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: EkdColors.ivory),
+              ),
+            ),
+          Expanded(
+            child: Gallery(
+              color: EkdColors.ivory,
+              tiles: [
+                ParticipantTile(
+                  label: s.displayName,
+                  muted: s.muted,
+                  cameraOff: s.cameraOff,
+                  handUp: s.handUp,
+                  videoTrack: _firstVideo(local?.videoTrackPublications),
+                  isScreenShare: _hasScreenShare(local?.videoTrackPublications),
+                  reaction:
+                      s.reactions[local?.identity] ??
+                      s.reactions[s.participantId] ??
+                      s.reactions['local'],
+                  isLocal: true,
+                ),
+                for (final p in remotes)
+                  ParticipantTile(
+                    label: p.name.isNotEmpty ? p.name : p.identity,
+                    muted: s.remoteMuted[p.identity] ?? true,
+                    cameraOff: s.remoteCamOff[p.identity] ?? true,
+                    handUp: s.hands[p.identity] ?? false,
+                    videoTrack: _firstVideo(p.videoTrackPublications),
+                    isScreenShare: _hasScreenShare(p.videoTrackPublications),
+                    reaction: s.reactions[p.identity],
+                    isLocal: false,
+                  ),
+              ],
             ),
           ),
-        if (s.mediaPending)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              s.status,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: EkdColors.ivory),
-            ),
-          ),
-        Expanded(
-          child: Gallery(
-          color: EkdColors.ivory,
-          tiles: [
-        ParticipantTile(
-          label: s.displayName,
-          muted: s.muted,
-          cameraOff: s.cameraOff,
-          handUp: s.handUp,
-          videoTrack: _firstVideo(local?.videoTrackPublications),
-          isScreenShare: _hasScreenShare(local?.videoTrackPublications),
-          reaction:
-              s.reactions[local?.identity] ??
-              s.reactions[s.participantId] ??
-              s.reactions['local'],
-          isLocal: true,
-        ),
-        for (final p in remotes)
-          ParticipantTile(
-            label: p.name.isNotEmpty ? p.name : p.identity,
-            muted: s.remoteMuted[p.identity] ?? true,
-            cameraOff: s.remoteCamOff[p.identity] ?? true,
-            handUp: s.hands[p.identity] ?? false,
-            videoTrack: _firstVideo(p.videoTrackPublications),
-            isScreenShare: _hasScreenShare(p.videoTrackPublications),
-            reaction: s.reactions[p.identity],
-            isLocal: false,
-          ),
-          ],
-          ),
-        ),
-      ],
+        ],
       ),
     );
   }

@@ -1,9 +1,6 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../api_client.dart';
-import '../app_update.dart';
 import '../l10n.dart';
 import '../layout.dart';
 import '../theme.dart';
@@ -20,23 +17,11 @@ class _HomeScreenState extends State<HomeScreen> {
   String? error;
   bool busy = false;
   String pmiDisplay = '';
-  Timer? _updateCheck;
 
   @override
   void initState() {
     super.initState();
     _load();
-    // Sideload path: GitHub Releases APK check (not Play in-app updates).
-    _updateCheck = Timer(const Duration(seconds: 4), () {
-      if (!mounted) return;
-      unawaited(maybePromptGithubUpdate(context));
-    });
-  }
-
-  @override
-  void dispose() {
-    _updateCheck?.cancel();
-    super.dispose();
   }
 
   /// Opens a page and refreshes the meetings when it closes.

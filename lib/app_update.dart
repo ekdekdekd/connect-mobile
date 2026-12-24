@@ -1,10 +1,10 @@
 import 'dart:convert';
-import 'dart:io' show Platform;
+import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'l10n.dart';
 
@@ -13,24 +13,33 @@ const String kAppVersionName = '0.1.9';
 
 const String _releasesApi =
     'https://api.github.com/repos/ekdekdekd/connect-mobile/releases?per_page=15';
-const String _releasesPage =
-    'https://github.com/ekdekdekd/connect-mobile/releases';
 
-/// Session-only: versions the user tapped **Update later** for (AndVPN-style dismiss).
+/// Session-only: versions the user closed the banner for.
 final Set<String> _dismissedVersions = <String>{};
+
+/// The newer version the banner is offering, if any.
+final ValueNotifier<MobileUpdateOffer?> updateOffer = ValueNotifier(null);
+
+/// True while in a meeting: the banner stays away and nothing gets installed.
+final ValueNotifier<bool> inMeeting = ValueNotifier(false);
+
+const MethodChannel _installer = MethodChannel('ekd/update');
+
+void dismissUpdate(MobileUpdateOffer offer) {
+  _dismissedVersions.add(offer.version);
+  updateOffer.value = null;
+}
 
 class MobileUpdateOffer {
   MobileUpdateOffer({
     required this.version,
     required this.apkUrl,
-    required this.releaseNotes,
-    required this.htmlUrl,
+    required this.apkSize,
   });
 
   final String version;
   final String apkUrl;
-  final String releaseNotes;
-  final String htmlUrl;
+  final int apkSize;
 }
 
 String normalizeVersion(String raw) {
@@ -83,27 +92,21 @@ MobileUpdateOffer? _offerFromRelease(Map<String, dynamic> body) {
   final remote = normalizeVersion(tag);
   if (remote.isEmpty) return null;
 
-  String? apkUrl;
   final assets = body['assets'];
-  if (assets is List) {
-    for (final asset in assets) {
-      if (asset is! Map<String, dynamic>) continue;
-      final name = (asset['name'] as String?)?.toLowerCase() ?? '';
-      final url = asset['browser_download_url'] as String?;
-      if (name.endsWith('.apk') && url != null && url.isNotEmpty) {
-        apkUrl = url;
-        break;
-      }
+  if (assets is! List) return null;
+  for (final asset in assets) {
+    if (asset is! Map<String, dynamic>) continue;
+    final name = (asset['name'] as String?)?.toLowerCase() ?? '';
+    final url = asset['browser_download_url'] as String?;
+    if (name.endsWith('.apk') && url != null && url.isNotEmpty) {
+      return MobileUpdateOffer(
+        version: remote,
+        apkUrl: url,
+        apkSize: (asset['size'] as num?)?.toInt() ?? 0,
+      );
     }
   }
-  if (apkUrl == null) return null;
-
-  return MobileUpdateOffer(
-    version: remote,
-    apkUrl: apkUrl,
-    releaseNotes: (body['body'] as String?)?.trim() ?? '',
-    htmlUrl: (body['html_url'] as String?) ?? _releasesPage,
-  );
+  return null;
 }
 
 /// Uses the releases list (not `/latest`) so **prereleases** still surface for sideload.
@@ -139,101 +142,80 @@ Future<MobileUpdateOffer?> checkGithubApkUpdate({
   return best;
 }
 
-Future<void> openUpdateDownload(MobileUpdateOffer offer) async {
-  final uri = Uri.parse(offer.apkUrl);
-  final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-  if (!ok) {
-    await launchUrl(
-      Uri.parse(offer.htmlUrl),
-      mode: LaunchMode.externalApplication,
-    );
-  }
-}
-
-/// Silent check used after launch. Failures are ignored. Never forced.
-Future<void> maybePromptGithubUpdate(BuildContext context) async {
+/// Silent check after launch and on return to the app. Failures are ignored.
+Future<void> refreshUpdateOffer() async {
   try {
     final offer = await checkGithubApkUpdate();
-    if (offer == null || !context.mounted) return;
-    await showUpdateDialog(context, offer);
+    if (offer != null) updateOffer.value = offer;
   } catch (_) {
     /* background — stay quiet */
   }
 }
 
-Future<void> showUpdateDialog(
-  BuildContext context,
+/// Downloads the APK into [directory], reporting 0..1. A short file is refused.
+Future<File> downloadApk(
   MobileUpdateOffer offer,
-) async {
-  final t = localeController.l10n;
-  await showDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    builder: (ctx) {
-      return AlertDialog(
-        title: Text(
-          t.t('update.availableTitle').replaceAll('{version}', offer.version),
-        ),
-        content: Text(
-          offer.releaseNotes.isEmpty
-              ? t.t('update.availableBody')
-              : offer.releaseNotes.length > 280
-              ? '${offer.releaseNotes.substring(0, 279)}…'
-              : offer.releaseNotes,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              _dismissedVersions.add(offer.version);
-              Navigator.pop(ctx);
-            },
-            child: Text(t.t('update.later')),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await openUpdateDownload(offer);
-            },
-            child: Text(t.t('update.now')),
-          ),
-        ],
-      );
-    },
-  );
+  Directory directory, {
+  required void Function(double) onProgress,
+  http.Client? client,
+}) async {
+  final http.Client used = client ?? http.Client();
+  final folder = Directory('${directory.path}/updates');
+  if (await folder.exists()) await folder.delete(recursive: true);
+  await folder.create(recursive: true);
+  final file = File('${folder.path}/EKD-Connect-${offer.version}.apk');
+  try {
+    final res = await used.send(http.Request('GET', Uri.parse(offer.apkUrl)));
+    if (res.statusCode != 200) {
+      throw HttpException('Download answered ${res.statusCode}');
+    }
+    final sink = file.openWrite();
+    var received = 0;
+    try {
+      await for (final chunk in res.stream) {
+        sink.add(chunk);
+        received += chunk.length;
+        if (offer.apkSize > 0) onProgress(received / offer.apkSize);
+      }
+    } finally {
+      await sink.close();
+    }
+    if (offer.apkSize > 0 && received != offer.apkSize) {
+      throw const HttpException('Download was cut off');
+    }
+    return file;
+  } finally {
+    if (client == null) used.close();
+  }
 }
 
-/// Manual check from Settings — surfaces errors; ignores session dismissals.
+Future<Directory> updateCacheDirectory() async =>
+    Directory((await _installer.invokeMethod<String>('cacheDir'))!);
+
+/// Opens Android's installer. False means the person first has to allow
+/// installs from this app; Android shows that screen for them.
+/// Android only accepts the file if it is signed with the installed app's key.
+Future<bool> installApk(File apk) async =>
+    await _installer.invokeMethod<bool>('install', {'path': apk.path}) ?? false;
+
+/// Manual check from Settings — says what it found; ignores dismissals.
 Future<void> checkUpdatesManual(BuildContext context) async {
   final t = localeController.l10n;
-  showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => AlertDialog(
-      content: Row(
-        children: [
-          const CircularProgressIndicator(),
-          const SizedBox(width: 16),
-          Expanded(child: Text(t.t('update.checking'))),
-        ],
-      ),
-    ),
-  );
+  final messenger = ScaffoldMessenger.of(context);
+  void say(String text) =>
+      messenger.showSnackBar(SnackBar(content: Text(text)));
+  say(t.t('update.checking'));
   try {
     final offer = await checkGithubApkUpdate(ignoreDismissed: true);
-    if (!context.mounted) return;
-    Navigator.of(context, rootNavigator: true).pop();
+    messenger.hideCurrentSnackBar();
     if (offer == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(t.t('update.upToDate'))));
+      say(t.t('update.upToDate'));
       return;
     }
-    await showUpdateDialog(context, offer);
-  } catch (e) {
-    if (!context.mounted) return;
-    Navigator.of(context, rootNavigator: true).pop();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text('${t.t('update.failed')}: $e')));
+    _dismissedVersions.remove(offer.version);
+    updateOffer.value = offer;
+  } catch (_) {
+    messenger.hideCurrentSnackBar();
+    say(t.t('update.failed'));
   }
 }

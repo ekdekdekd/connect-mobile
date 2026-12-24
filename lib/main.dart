@@ -12,6 +12,7 @@ import 'screens/prejoin_screen.dart';
 import 'screens/schedule_screen.dart';
 import 'screens/settings_screen.dart';
 import 'theme.dart';
+import 'update_banner.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,7 +43,7 @@ class EkdConnectApp extends StatelessWidget {
               textDirection: locale.isRtl
                   ? TextDirection.rtl
                   : TextDirection.ltr,
-              child: child ?? const SizedBox.shrink(),
+              child: UpdateBannerHost(child: child ?? const SizedBox.shrink()),
             );
           },
           initialRoute: '/',
