@@ -45,6 +45,14 @@ Local: put `android/key.properties` + `android/app/upload.keystore` (both gitign
 
 Never commit `.jks` / `.keystore` / passwords / `key.properties`.
 
+## Signing on every push
+
+A push to `main` builds a signed APK (kept 7 days, not published) once the four
+`ANDROID_*` secrets are set. Only a `v*` tag publishes it to installed apps.
+
+    scripts/set-android-secrets.sh                    # once, signed in to gh
+    scripts/backup-signing-key.sh /Volumes/DRIVE/ekd-connect-keys
+
 ## Download
 
 Latest Android APK: https://github.com/ekdekdekd/connect-mobile/releases  
